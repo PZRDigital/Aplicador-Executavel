@@ -1,4 +1,4 @@
-"""Ícones de classe do cliente (renewalparty\\icon_jobs_<id>.bmp, os mesmos da bROWiki) recoloridos no tema O Codex.
+"""Ícones de classe do cliente (renewalparty\\icon_jobs_<id>.bmp, os mesmos da bROWiki) recoloridos no tema NexusRO.
 
 Uso: python3 icones_codex.py <pasta do cliente> <saída> [escala=4]
 Fundo azul-escuro em degradê, moldura e marcas de evolução douradas, símbolo claro com contorno escuro.

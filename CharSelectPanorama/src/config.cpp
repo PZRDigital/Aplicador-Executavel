@@ -331,14 +331,14 @@ config::View config::ViewForSlot( int slot ){
 namespace {
 	volatile int g_custom = -1; // -1 = ainda não lido
 
-	// Marcador procurado e preenchido pelo Aplicador Codex (não mudar o formato)
+	// Marcador procurado e preenchido pelo Aplicador NexusRO (não mudar o formato)
 #pragma pack( push, 1 )
 	struct CodexFeatures {
 		char magic[12];
 		unsigned flags;
 	};
 #pragma pack( pop )
-	volatile CodexFeatures g_features = { { 'C', 'O', 'D', 'E', 'X', '_', 'F', 'E', 'A', 'T', '0', '1' }, 0xF4FFu }; // padrão (publicar.sh): login a fade + barra de status, menu e quests do Zero + Pokédex + LGP (Alt+Q, Alt+A e Alt+S nativos com skin)
+	volatile CodexFeatures g_features = { { 'C', 'O', 'D', 'E', 'X', '_', 'F', 'E', 'A', 'T', '0', '1' }, 0x1F4FFu }; // padrão (publicar.sh): login a fade + barra de status, menu e quests do Zero + Pokédex + LGP + Guardião (Alt+Q, Alt+A e Alt+S nativos com skin)
 }
 
 bool config::Feature( unsigned f ){

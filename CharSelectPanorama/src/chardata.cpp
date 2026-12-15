@@ -15,9 +15,10 @@
 #include "game.hpp"
 #include "d3d_hooks.hpp"
 #include "vfs.hpp"
+#include "guardiao.hpp"
 
 namespace {
-	// O Codex.exe resolve recv com GetProcAddress na inicialização da rede e guarda o
+	// NexusRO.exe resolve recv com GetProcAddress na inicialização da rede e guarda o
 	// ponteiro nesta global (proteção contra hook de IAT); o laço de leitura chama
 	// "mov eax, [0x159E778]; call eax" em 0xBFC086.
 	constexpr uintptr_t G_RECV_PTR = 0x159E778;
@@ -150,7 +151,7 @@ namespace {
 		c.dex = p[136];
 		c.luk = p[137];
 
-		// Atributos completos (servidor O Codex): 16 bits em virtue/honor/jobpoint/sppoint.
+		// Atributos completos (servidor NexusRO): 16 bits em virtue/honor/jobpoint/sppoint.
 		// Só usa se baterem com os valores de 1 byte (servidor sem a mudança não é afetado).
 		uint32_t virtue = Rd<uint32_t>( p, 40 ), honor = Rd<uint32_t>( p, 44 );
 		int full[6] = { (int)( virtue & 0xFFFF ), (int)( virtue >> 16 ), (int)( honor & 0xFFFF ), (int)( honor >> 16 ),
@@ -222,6 +223,7 @@ namespace {
 						sv.name = Widen( reinterpret_cast<const char*>( b + k + 6 ), 20, config::Get().codepage );
 						sv.users = Rd<uint16_t>( b, k + 26 );
 						logger::Write( "Servidor de personagem: %u.%u.%u.%u:%u", b[k], b[k + 1], b[k + 2], b[k + 3], (unsigned)Rd<uint16_t>( b, k + 4 ) );
+						guardiao::PermitirDestino( Rd<uint32_t>( b, k ), Rd<uint16_t>( b, k + 4 ) ); // o cliente pode conectar aqui
 						g_servers.push_back( sv );
 					}
 					logger::Write( "Login aceito: %u servidores de personagem", (unsigned)g_servers.size() );
@@ -251,7 +253,23 @@ namespace {
 	}
 
 	int WSAAPI Hook_recv( SOCKET s, char* buf, int len, int flags ){
-		int r = o_recv( s, buf, len, flags );
+		int r;
+		bool espiar = ( flags & MSG_PEEK ) != 0;
+		int pendente = espiar ? 0 : guardiao::EntregarPendente( (uintptr_t)s, buf, len );
+		if( pendente > 0 ){
+			r = pendente;
+		}else{
+			// Guardião: os pacotes dele saem do fluxo antes do cliente ver
+			int limite = espiar ? len : len - guardiao::Retido( (uintptr_t)s );
+			r = o_recv( s, buf, limite > 0 ? limite : len, flags );
+			if( r > 0 && !espiar ){
+				r = guardiao::FiltrarRecv( (uintptr_t)s, buf, r, len );
+				if( r == 0 ){
+					SetLastError( WSAEWOULDBLOCK ); // = WSASetLastError (o framework não liga ws2_32)
+					return SOCKET_ERROR;
+				}
+			}
+		}
 		static int logged = 0;
 		if( r > 0 && config::Get().debug && logged < 40 ){
 			logged++;
@@ -277,6 +295,7 @@ namespace {
 		}else if( r == 0 ){
 			g_streams.erase( s );
 			game::OnClose( (uintptr_t)s );
+			guardiao::OnConexao( (uintptr_t)s, false );
 		}
 		return r;
 	}

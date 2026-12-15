@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // LGP: marcações nas células do chão (áreas de skills, quadrado e anel em volta do personagem).
-// Implementação própria para o Codex.exe 2025-06-04 (endereços em Projeto LGP\MAPA_CLIENTE.md).
+// Implementação própria para o NexusRO.exe 2025-06-04 (endereços em Projeto LGP\MAPA_CLIENTE.md).
 //
 // Comandos do chat (não vão para o servidor):
 //   @lgp [on|off]        liga/desliga o módulo (sem argumento alterna)

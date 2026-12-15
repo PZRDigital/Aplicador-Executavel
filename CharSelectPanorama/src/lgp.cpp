@@ -14,11 +14,12 @@
 
 #include "config.hpp"
 #include "d3d_hooks.hpp"
+#include "game.hpp"
 #include "gfx.hpp"
 #include "log.hpp"
 #include "vfs.hpp"
 
-// Endereços do Codex.exe 2025-06-04 (base fixa 0x400000). Evidência de cada um em Projeto LGP\MAPA_CLIENTE.md.
+// Endereços do NexusRO.exe 2025-06-04 (base fixa 0x400000). Evidência de cada um em Projeto LGP\MAPA_CLIENTE.md.
 namespace {
 	constexpr uintptr_t G_MODE_MGR = 0x11EDEB8;      // CModeMgr: +0x58 tipo do modo (1 = jogo), +4 modo atual
 	constexpr uintptr_t VT_GAME_MODE = 0x106F658;    // vtable de CGameMode
@@ -35,7 +36,6 @@ namespace {
 	constexpr uintptr_t FN_PROJECT = 0x546980;       // CRenderer::ProjectVertex(const vector3d*, const matrix*, tlvertex*)
 	constexpr uintptr_t G_WINDOW_MGR = 0x12F8268;    // UIWindowMgr global
 	constexpr uintptr_t FN_WND_SENDMSG = 0xA33190;   // UIWindowMgr::SendMsg(1, texto, COLORREF, 0, 0) = linha no chat
-	constexpr uintptr_t FN_SEND_PACKET = 0xBFC400;   // CRagConnection::SendPacket(len, buf): pacote em claro na entrada
 
 	constexpr uint16_t CZ_REQUEST_CHAT = 0x00F3;
 	constexpr uint16_t ZC_NOTIFY_GROUNDSKILL = 0x0117;
@@ -112,28 +112,6 @@ namespace {
 		return Rd( w.cells + ( (size_t)y * w.width + x ) * sizeof( Cell ), c );
 	}
 
-	// ---------------------------------------------------------------- desvios
-	void* Detour( uintptr_t at, const uint8_t* expect, size_t n, void* hook, const char* name ){
-		if( n < 5 || memcmp( reinterpret_cast<void*>( at ), expect, n ) != 0 ){
-			logger::Write( "LGP: assinatura de %s diferente em %08X; recurso desativado", name, (unsigned)at );
-			return nullptr;
-		}
-		auto* t = static_cast<uint8_t*>( VirtualAlloc( nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE ) );
-		if( t == nullptr ) return nullptr;
-		memcpy( t, reinterpret_cast<void*>( at ), n );
-		t[n] = 0xE9;
-		*reinterpret_cast<int32_t*>( t + n + 1 ) = (int32_t)( ( at + n ) - ( reinterpret_cast<uintptr_t>( t ) + n + 5 ) );
-		auto* p = reinterpret_cast<uint8_t*>( at );
-		DWORD old;
-		VirtualProtect( p, n, PAGE_EXECUTE_READWRITE, &old );
-		p[0] = 0xE9;
-		*reinterpret_cast<int32_t*>( p + 1 ) = (int32_t)( reinterpret_cast<uintptr_t>( hook ) - ( at + 5 ) );
-		for( size_t i = 5; i < n; i++ ) p[i] = 0x90;
-		VirtualProtect( p, n, old, &old );
-		FlushInstructionCache( GetCurrentProcess(), p, n );
-		return t;
-	}
-
 	// ---------------------------------------------------------------- configuração (lgp.ini)
 	struct Style {
 		D3DCOLOR color = 0;      // 0 = não desenha
@@ -143,18 +121,21 @@ namespace {
 		DWORD durationMs = 0;    // áreas: tempo na tela
 	};
 
-	struct Settings {
-		std::unordered_map<uint32_t, Style> styles;
-		std::unordered_map<uint16_t, uint32_t> casts; // id da skill -> área marcada no lançamento
-		int circleRadius = 9;
-	};
-	Settings g_cfg;
-
-	// Escolhas do jogador
 	struct Prefs {
 		bool on = true, aoes = true, circle = false, square = false;
 		int squareSize = 5;
 	};
+
+	struct Settings {
+		std::unordered_map<uint32_t, Style> styles;
+		std::unordered_map<uint16_t, uint32_t> casts; // id da skill -> área marcada no lançamento
+		int circleRadius = 9;
+		// escolhas iniciais de quem ainda não usou @lgp/@aoes/@circle/@square ([LGP] padrao_* do lgp.ini)
+		Prefs initial;
+	};
+	Settings g_cfg;
+
+	// Escolhas do jogador
 	Prefs g_prefs;
 
 	using Ini = std::map<std::wstring, std::map<std::wstring, std::wstring>>;
@@ -268,6 +249,11 @@ namespace {
 		}
 		auto& geral = ini[L"lgp"];
 		if( geral.count( L"raio_circulo" ) ) s.circleRadius = std::max( 2, std::min( 20, _wtoi( geral[L"raio_circulo"].c_str() ) ) );
+		if( geral.count( L"padrao_ligado" ) ) s.initial.on = _wtoi( geral[L"padrao_ligado"].c_str() ) != 0;
+		if( geral.count( L"padrao_areas" ) ) s.initial.aoes = _wtoi( geral[L"padrao_areas"].c_str() ) != 0;
+		if( geral.count( L"padrao_circulo" ) ) s.initial.circle = _wtoi( geral[L"padrao_circulo"].c_str() ) != 0;
+		if( geral.count( L"padrao_quadrado" ) ) s.initial.square = _wtoi( geral[L"padrao_quadrado"].c_str() ) != 0;
+		if( geral.count( L"padrao_quadrado_tamanho" ) ) s.initial.squareSize = std::max( 1, std::min( 18, _wtoi( geral[L"padrao_quadrado_tamanho"].c_str() ) ) );
 		g_cfg = std::move( s );
 		logger::Write( "LGP: %u estilos de celula carregados", (unsigned)g_cfg.styles.size() );
 	}
@@ -275,12 +261,14 @@ namespace {
 	std::wstring PrefsPath(){ return vfs::WritableDir() + L"preferencias.ini"; }
 
 	void LoadPrefs(){
+		// sem escolha salva pelo jogador, valem os padrões do servidor (lgp.ini)
 		std::wstring p = PrefsPath();
-		g_prefs.on = GetPrivateProfileIntW( L"lgp", L"ligado", 1, p.c_str() ) != 0;
-		g_prefs.aoes = GetPrivateProfileIntW( L"lgp", L"areas", 1, p.c_str() ) != 0;
-		g_prefs.circle = GetPrivateProfileIntW( L"lgp", L"circulo", 0, p.c_str() ) != 0;
-		g_prefs.square = GetPrivateProfileIntW( L"lgp", L"quadrado", 0, p.c_str() ) != 0;
-		g_prefs.squareSize = std::max( 1, std::min( 18, (int)GetPrivateProfileIntW( L"lgp", L"quadrado_tamanho", 5, p.c_str() ) ) );
+		const Prefs& d = g_cfg.initial;
+		g_prefs.on = GetPrivateProfileIntW( L"lgp", L"ligado", d.on, p.c_str() ) != 0;
+		g_prefs.aoes = GetPrivateProfileIntW( L"lgp", L"areas", d.aoes, p.c_str() ) != 0;
+		g_prefs.circle = GetPrivateProfileIntW( L"lgp", L"circulo", d.circle, p.c_str() ) != 0;
+		g_prefs.square = GetPrivateProfileIntW( L"lgp", L"quadrado", d.square, p.c_str() ) != 0;
+		g_prefs.squareSize = std::max( 1, std::min( 18, (int)GetPrivateProfileIntW( L"lgp", L"quadrado_tamanho", d.squareSize, p.c_str() ) ) );
 	}
 
 	void SavePrefs(){
@@ -363,16 +351,16 @@ namespace {
 		return false;
 	}
 
-	using SendPacketFn = bool( __thiscall* )( void*, int, const void* );
-	SendPacketFn o_sendPacket = nullptr;
+	bool g_filtroChat = false;
 
-	bool __fastcall Hook_SendPacket( void* conn, void*, int len, const void* buf ){
+	// Filtro do SendPacket (game::AddSendFilter): true = comando do LGP, não vai ao servidor
+	bool FiltroChat( int len, const void* buf ){
 		if( buf != nullptr && len > 4 && Get<uint16_t>( static_cast<const uint8_t*>( buf ), 0 ) == CZ_REQUEST_CHAT ){
 			std::string text( static_cast<const char*>( buf ) + 4, strnlen( static_cast<const char*>( buf ) + 4, (size_t)len - 4 ) );
 			size_t sep = text.find( " : " );
 			if( sep != std::string::npos && Command( text.substr( sep + 3 ) ) ) return true;
 		}
-		return o_sendPacket( conn, len, buf );
+		return false;
 	}
 
 	// ---------------------------------------------------------------- desenho
@@ -456,7 +444,7 @@ namespace {
 	// ---------------------------------------------------------------- diagnóstico: linha do tempo de alguns quadros
 	// BS/ES = BeginScene/EndScene do cliente, Z0/Z1 = SetRenderState(ZENABLE), dN = N desenhos do cliente,
 	// LGP = onde as marcações foram desenhadas.
-	// Quadro do Codex.exe observado em jogo: BS Z1 d660 Z0 Z1 d36 Z0 d27 ES (mundo, personagens, interface).
+	// Quadro do NexusRO.exe observado em jogo: BS Z1 d660 Z0 Z1 d36 Z0 d27 ES (mundo, personagens, interface).
 	// O LGP desenha no primeiro ZENABLE=FALSE da cena: depois do chão, antes dos personagens e das janelas.
 	int g_sceneDepth = 0;
 	bool g_drawnThisScene = false;
@@ -634,13 +622,12 @@ bool lgp::Install(){
 	const uint8_t sigSendMsg[] = { 0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68 };
 	if( memcmp( reinterpret_cast<void*>( FN_PROJECT ), sigProject, sizeof( sigProject ) ) != 0
 		|| memcmp( reinterpret_cast<void*>( FN_WND_SENDMSG ), sigSendMsg, sizeof( sigSendMsg ) ) != 0 ){
-		logger::Write( "LGP: executavel diferente do esperado (Codex.exe 2025-06-04); LGP desativado" );
+		logger::Write( "LGP: executavel diferente do esperado (NexusRO.exe 2025-06-04); LGP desativado" );
 		return false;
 	}
-	const uint8_t sigSend[] = { 0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1 };                      // push ebp; mov ebp, esp; push esi; mov esi, ecx
-	o_sendPacket = reinterpret_cast<SendPacketFn>( Detour( FN_SEND_PACKET, sigSend, sizeof( sigSend ), reinterpret_cast<void*>( &Hook_SendPacket ), "SendPacket" ) );
+	g_filtroChat = game::AddSendFilter( &FiltroChat ); // SendPacket desviado uma vez só, em game::InstallEarly
 	logger::Write( "LGP: comandos=%d (ligado=%d areas=%d anel=%d quadrado=%d/%d); desenho no device D3D9",
-		o_sendPacket != nullptr,
+		g_filtroChat,
 		g_prefs.on, g_prefs.aoes, g_prefs.circle, g_prefs.square, g_prefs.squareSize );
 	return true;
 }

@@ -1,4 +1,4 @@
-"""Ícones de classe no tema O Codex: arte vetorial de RPG (game-icons.net, CC BY 3.0) em medalhão.
+"""Ícones de classe no tema NexusRO: arte vetorial de RPG (game-icons.net, CC BY 3.0) em medalhão.
 
 Uso: python3 icones_classes.py <src/common/mmo.hpp do emulador> <saída> [tamanho=128]
 Um desenho por família de classe (tools/arte_classes/*.svg); pontinhos no aro = nível da classe.

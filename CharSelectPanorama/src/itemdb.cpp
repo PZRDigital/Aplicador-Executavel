@@ -189,7 +189,7 @@ namespace {
 	void Load(){
 		DWORD t0 = GetTickCount();
 		std::wstring dir = ExeDir() + L"System\\";
-		const wchar_t* names[] = { L"Codex.lub", L"bRO.lub", L"itemInfo_EN.lub" };
+		const wchar_t* names[] = { L"NexusRO.lub", L"bRO.lub", L"itemInfo_EN.lub" };
 		std::lock_guard<std::mutex> g( g_lock );
 		for( const wchar_t* n : names ){
 			Source s;

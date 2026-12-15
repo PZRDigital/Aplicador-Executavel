@@ -121,7 +121,7 @@ namespace {
 			return it->second.tex ? &it->second : nullptr;
 		}
 		gfx::Image& img = g_icons[job];
-		// ícone do Ragnarok Zero (img\zero\job); classes que o Zero não tem usam o do Codex
+		// ícone do Ragnarok Zero (img\zero\job); classes que o Zero não tem usam o do NexusRO
 		std::wstring zero = config::BaseDir() + L"img\\zero\\job\\icon_job_" + std::to_wstring( job ) + L".png";
 		std::wstring path = vfs::Exists( zero ) ? zero : config::BaseDir() + L"icones\\" + std::to_wstring( job ) + L".png";
 		if( g_iconDev && vfs::Exists( path ) ){
@@ -281,7 +281,7 @@ namespace {
 			gfx::DrawImage( g_logo, x, ( h - lh ) * 0.5f, lw, lh );
 			x += lw + S( 8 );
 		}
-		x += gfx::Text( Font::TitleSmall, L"O CODEX", x, ( h - gfx::LineHeight( Font::TitleSmall ) ) * 0.5f, TEXT );
+		x += gfx::Text( Font::TitleSmall, L"NEXUSRO", x, ( h - gfx::LineHeight( Font::TitleSmall ) ) * 0.5f, TEXT );
 		gfx::Text( Font::Small, L"   ·   ALOJAMENTO", x, ( h - gfx::LineHeight( Font::Small ) ) * 0.5f, MUTED );
 
 		float bw = S( 64 ), bh = S( 22 ), bx = g_frame.vpWidth - S( 16 ) - bw, by = ( h - bh ) * 0.5f;
@@ -920,7 +920,7 @@ namespace {
 			gfx::DrawImage( g_logo, x, ( h - lh ) * 0.5f, lw, lh );
 			x += lw + S( 8 );
 		}
-		x += gfx::Text( Font::TitleSmall, L"O CODEX", x, ( h - gfx::LineHeight( Font::TitleSmall ) ) * 0.5f, TEXT );
+		x += gfx::Text( Font::TitleSmall, L"NEXUSRO", x, ( h - gfx::LineHeight( Font::TitleSmall ) ) * 0.5f, TEXT );
 		gfx::Text( Font::Small, L"   ·   CRIAÇÃO DE PERSONAGEM", x, ( h - gfx::LineHeight( Font::Small ) ) * 0.5f, MUTED );
 	}
 
@@ -1103,7 +1103,7 @@ namespace {
 
 	// Marca: logotipo grande, nome e lema (lado esquerdo)
 	void LoginBrand( float x, float cy ){
-		std::wstring motto = L"Além das Páginas de Midgard";
+		std::wstring motto = L"Todos os caminhos levam ao Nexus";
 		const auto& names = chardata::LoginServers();
 		if( !names.empty() ){
 			size_t t = names[0].find( L'~' );
@@ -1123,7 +1123,7 @@ namespace {
 			gfx::DrawImage( g_logo, bx + ( cw - lw ) * 0.5f, ty, lw, lh );
 		}
 		ty += lh + S( 10 );
-		gfx::Text( Font::Title, L"O CODEX", bx + cw * 0.5f, ty, TEXT, gfx::Center );
+		gfx::Text( Font::Title, L"NEXUSRO", bx + cw * 0.5f, ty, TEXT, gfx::Center );
 		ty += gfx::LineHeight( Font::Title ) + S( 6 );
 		AccentLine( bx + cw * 0.5f - S( 40 ), ty, S( 80 ) );
 		gfx::Text( Font::Body, motto, bx + cw * 0.5f, ty + S( 10 ), MUTED, gfx::Center );
@@ -1144,7 +1144,7 @@ namespace {
 		gfx::Text( Font::TitleSmall, L"ENTRAR", cx, cy, TEXT );
 		cy += S( 26 );
 		const auto& names = chardata::LoginServers();
-		std::wstring server = names.empty() ? L"O Codex" : names[0].substr( 0, names[0].find( L" ~" ) );
+		std::wstring server = names.empty() ? L"NexusRO" : names[0].substr( 0, names[0].find( L" ~" ) );
 		gfx::Text( Font::Small, L"Servidor  ·  " + server, cx, cy, MUTED );
 		cy += S( 46 );
 
@@ -1188,7 +1188,7 @@ namespace {
 		if( rows.empty() ){
 			for( const auto& n : chardata::LoginServers() ) rows.push_back( { n, -1 } );
 		}
-		if( rows.empty() ) rows.push_back( { L"O Codex", -1 } );
+		if( rows.empty() ) rows.push_back( { L"NexusRO", -1 } );
 		g_serverRow = std::min( g_serverRow, (int)rows.size() - 1 );
 
 		float rowH = S( 58 ), pw = S( 460 );
@@ -1416,7 +1416,7 @@ void ui::DrawLogin( IDirect3DDevice9* dev, const LoginFrame& frame ){
 		WaitPanel( W, H );
 		g_loginHits.clear();
 	}
-	if( !charwnd::LoginActive() ) gfx::Text( Font::Small, L"© O Codex", W - S( 16 ), H - S( 24 ), Rgba( 255, 255, 255, 0.7f ), gfx::Right );
+	if( !charwnd::LoginActive() ) gfx::Text( Font::Small, L"© NexusRO", W - S( 16 ), H - S( 24 ), Rgba( 255, 255, 255, 0.7f ), gfx::Right );
 	g_loginLayout = true;
 	gfx::End();
 	gfx::SetTextShadows( true );
@@ -3140,7 +3140,7 @@ void ui::DrawZeroMenu( IDirect3DDevice9* dev, const game::MenuState& m, float sc
 			else g_menuUi.hits.push_back( { cx, cy, MENU_CELL_W, MENU_CELL_H, g_menuUi.bgx, g_menuUi.bgy, e.legacy } );
 		}
 	}
-	// botão do menu (canto inferior direito da janela): logo do O Codex no lugar do Poring "MENU"
+	// botão do menu (canto inferior direito da janela): logo do NexusRO no lugar do Poring "MENU"
 	float bx = x + g_menuUi.w - MENU_BTN_W, by = y + g_menuUi.h - MENU_BTN_H;
 	bool hover = Hovered( bx, by, MENU_BTN_W, MENU_BTN_H );
 	if( const gfx::Image* logo = ZeroMenuImage( dev, L"logo" ) ){
@@ -3173,13 +3173,15 @@ namespace { bool MenuRedirectInner( const input::Point& real, input::Point& targ
 			if( !h.legacy ) return false;
 			// Mapa/Clã/Grupo não existem no menu nativo: tratados por nós (DrawZeroMenu); o fundo da nativa
 			// repassaria o clique ao mapa
-			target = real;
+			// o mouse vai para um ponto vazio da janela nativa do menu (não para o ponto real: por cima do menu
+			// ficam os ícones de buff nativos, e o tooltip deles aparecia ao passar na faixa da direita)
+			target = { g_menuUi.bgx, g_menuUi.bgy };
 			input::SwallowClick();
 			return true;
 		}
 	}
 	// painel fora dos ícones: o clique não chega ao cliente (não anda)
-	target = real;
+	target = { g_menuUi.bgx, g_menuUi.bgy };
 	input::SwallowClick();
 	return true;
 } }
@@ -6281,8 +6283,8 @@ void ui::PaintSelectWindow( uintptr_t self ){
 	charwnd::Fill( self, 0, SEL_BAR_H - 1, W, 1, N_EDGE );
 	charwnd::Bitmap( self, SEL_M, 4, CODEX_DIR + "sel_logo.bmp" );
 	int tx = SEL_M + 48;
-	charwnd::Text( self, tx, 9, L"O CODEX", 14, N_INK, true );
-	tx += charwnd::TextWidth( self, L"O CODEX", 14, true );
+	charwnd::Text( self, tx, 9, L"NEXUSRO", 14, N_INK, true );
+	tx += charwnd::TextWidth( self, L"NEXUSRO", 14, true );
 	charwnd::Text( self, tx, 10, L"   ·   ALOJAMENTO", 11, N_MUTED );
 	{
 		int perPage = std::max( 1, client::SlotsPerPage() );
@@ -6417,8 +6419,8 @@ void ui::PaintMakeWindow( uintptr_t self ){
 	charwnd::Fill( self, 0, SEL_BAR_H - 1, W, 1, N_EDGE );
 	charwnd::Bitmap( self, SEL_M, 4, CODEX_DIR + "sel_logo.bmp" );
 	int tx = SEL_M + 48;
-	charwnd::Text( self, tx, 9, L"O CODEX", 14, N_INK, true );
-	tx += charwnd::TextWidth( self, L"O CODEX", 14, true );
+	charwnd::Text( self, tx, 9, L"NEXUSRO", 14, N_INK, true );
+	tx += charwnd::TextWidth( self, L"NEXUSRO", 14, true );
 	charwnd::Text( self, tx, 10, L"   ·   CRIAÇÃO DE PERSONAGEM", 11, N_MUTED );
 
 	// origem e caminhos (informativo: todo personagem nasce Aprendiz)
@@ -6940,7 +6942,7 @@ namespace {
 
 	std::wstring LoginServerName(){
 		const auto& names = chardata::LoginServers();
-		return names.empty() ? L"O Codex" : names[0].substr( 0, names[0].find( L" ~" ) );
+		return names.empty() ? L"NexusRO" : names[0].substr( 0, names[0].find( L" ~" ) );
 	}
 
 }
@@ -7058,7 +7060,7 @@ void ui::PaintServerWindow( uintptr_t self ){
 	std::vector<Row> rows;
 	for( const auto& sv : chardata::CharServers() ) rows.push_back( { sv.name, sv.users } );
 	if( rows.empty() ) for( const auto& n : chardata::LoginServers() ) rows.push_back( { n, -1 } );
-	if( rows.empty() ) rows.push_back( { L"O Codex", -1 } );
+	if( rows.empty() ) rows.push_back( { L"NexusRO", -1 } );
 	const int wx = *reinterpret_cast<int*>( self + 0x1C ), wy = *reinterpret_cast<int*>( self + 0x20 );
 	const input::Point m = input::RealCursor();
 	int cy = g.cardY + SV_ROW_Y;

@@ -119,7 +119,7 @@ namespace config {
 	// Salva em charselect\preferencias.ini.
 	bool CustomActive();
 
-	// Alterações escolhidas no Aplicador Codex (gravadas no executável; DLL solta = todas)
+	// Alterações escolhidas no Aplicador NexusRO (gravadas no executável; DLL solta = todas)
 	enum Feature : unsigned {
 		FEAT_LOGIN = 1,   // telas de entrada (servidores, login, conectando)
 		FEAT_SELECT = 2,  // seleção de personagem panorâmica
@@ -137,6 +137,7 @@ namespace config {
 		FEAT_QUESTWND = 8192, // janela de quests do Ragnarok Zero
 		FEAT_PETWND = 16384,  // Pokédex no lugar da janela de pet (Alt+J)
 		FEAT_LGP = 32768,     // LGP: marcações no chão (@lgp, @aoes, @square, @circle)
+		FEAT_GUARD = 65536,   // Guardião: proteção do cliente (exigida pelo servidor com conf/guardiao.conf)
 	};
 	bool Feature( unsigned f );
 	void SetCustomActive( bool on );

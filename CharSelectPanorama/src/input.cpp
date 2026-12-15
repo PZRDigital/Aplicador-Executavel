@@ -6,7 +6,7 @@
 #include "log.hpp"
 
 namespace {
-	// IAT do Codex.exe: user32!GetPhysicalCursorPos e GetAsyncKeyState
+	// IAT do NexusRO.exe: user32!GetPhysicalCursorPos e GetAsyncKeyState
 	constexpr uintptr_t IAT_GETPHYSICALCURSORPOS = 0xFA1644;
 	constexpr uintptr_t IAT_GETASYNCKEYSTATE = 0xFA1658;
 

@@ -1,19 +1,19 @@
 # Aplicador-Executavel
 
 **Aplicador NexusRO**: aplica a interface NexusRO (login, seleção e criação de personagem, barra de status,
-janelas de item, equipamentos, inventário e habilidades, transição rápida) num `Codex.exe` gerado pelo WARP.
+janelas de item, equipamentos, inventário e habilidades, transição rápida) num `NexusRO.exe` gerado pelo WARP.
 
 ## Uso
 1. Abra `Aplicador NexusRO.exe`.
 2. Escolha o executável gerado pelo WARP (ou arraste para a janela).
 3. Marque as alterações desejadas e clique em **APLICAR INTERFACE**.
-4. Copie o conteúdo de `Aplicados\<data e hora>\` (`Codex.exe` + `char.grf`) para a pasta do cliente.
+4. Copie o conteúdo de `Aplicados\<data e hora>\` (`NexusRO.exe` + `char.grf`) para a pasta do cliente.
 
 Detalhes, opções e uso pela linha de comando: [LEIA-ME.txt](LEIA-ME.txt).
 
 ## Arquivos
 - `Aplicador NexusRO.exe` — o aplicador já compilado (a interface vai embutida nele).
-- `char.grf` — dados da interface (mapa 3D, imagens, fontes, tabelas); vai junto com o `Codex.exe` gerado.
+- `char.grf` — dados da interface (mapa 3D, imagens, fontes, tabelas); vai junto com o `NexusRO.exe` gerado.
 - `fonte/` — código do aplicador (Visual Studio 2022, Win32).
 
 ## Compilar

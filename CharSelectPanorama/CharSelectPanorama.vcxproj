@@ -83,6 +83,7 @@
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\filelog.cpp" />
     <ClCompile Include="src\game.cpp" />
+    <ClCompile Include="src\guardiao.cpp" />
     <ClCompile Include="src\gfx.cpp" />
     <ClCompile Include="src\itemdb.cpp" />
     <ClCompile Include="src\lgp.cpp" />
@@ -102,6 +103,7 @@
     <ClInclude Include="src\config.hpp" />
     <ClInclude Include="src\d3d_hooks.hpp" />
     <ClInclude Include="src\game.hpp" />
+    <ClInclude Include="src\guardiao.hpp" />
     <ClInclude Include="src\gfx.hpp" />
     <ClInclude Include="src\itemdb.hpp" />
     <ClInclude Include="src\lgp.hpp" />

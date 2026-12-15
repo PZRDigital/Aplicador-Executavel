@@ -218,7 +218,7 @@ def botao_principal( w, h, texto, fill ):
 
 
 def marca_login():
-    """logotipo, "O CODEX" e o lema, centrados na largura do painel"""
+    """logotipo, "NEXUSRO" e o lema, centrados na largura do painel"""
     w, h = LG_W - 1, 200
     im = Image.new( 'RGB', ( w, h ), BG )
     logo = os.path.join( os.path.dirname( __file__ ), '..', 'dist', 'charselect', 'img', 'logo.png' )
@@ -235,7 +235,7 @@ def marca_login():
     serif = os.path.join( os.path.dirname( __file__ ), '..', 'dist', 'charselect', 'fonts', 'Cinzel.ttf' )
     f1 = ImageFont.truetype( serif if os.path.exists( serif ) else FONTE, 30 * SS )
     f2 = ImageFont.truetype( FONTE, 13 * SS )
-    for txt, f, y, cor in ( ( 'O CODEX', f1, 118, INK ), ( 'Além das Páginas de Midgard', f2, 170, ( 110, 110, 104 ) ) ):
+    for txt, f, y, cor in ( ( 'NEXUSRO', f1, 118, INK ), ( 'Todos os caminhos levam ao Nexus', f2, 170, ( 110, 110, 104 ) ) ):
         bb = d.textbbox( ( 0, 0 ), txt, font=f )
         d.text( ( ( w * SS - ( bb[2] - bb[0] ) ) / 2 - bb[0], y * SS - bb[1] ), txt, fill=cor, font=f )
     d.rectangle( ( ( w / 2 - 30 ) * SS, 160 * SS, ( w / 2 + 30 ) * SS, 162 * SS ), fill=BASE )
@@ -533,7 +533,7 @@ def mk_imagens( put ):
 
 # ---------------------------------------------------------------- telas de entrada no estilo antigo (ui::LG2_*)
 def marca_cartao():
-    """cartão da marca (à esquerda do painel de login): logotipo, "O CODEX", traço e o lema"""
+    """cartão da marca (à esquerda do painel de login): logotipo, "NEXUSRO", traço e o lema"""
     w, h = 252, 190
     im = Image.new( 'RGB', ( w, h ), BG )
     lg = _logo_rgba()
@@ -547,10 +547,10 @@ def marca_cartao():
     serif = os.path.join( os.path.dirname( __file__ ), '..', 'dist', 'charselect', 'fonts', 'Cinzel.ttf' )
     f1 = ImageFont.truetype( serif if os.path.exists( serif ) else FONTE, 24 * SS )
     f2 = ImageFont.truetype( FONTE, 12 * SS )
-    for txt, f, y, cor in ( ( 'O CODEX', f1, 116, INK ), ( 'Além das Páginas de Midgard', f2, 166, ( 110, 110, 104 ) ) ):
+    for txt, f, y, cor in ( ( 'NEXUSRO', f1, 116, INK ), ( 'Todos os caminhos levam ao Nexus', f2, 166, ( 110, 110, 104 ) ) ):
         bb = d.textbbox( ( 0, 0 ), txt, font=f )
         d.text( ( ( w * SS - ( bb[2] - bb[0] ) ) / 2 - bb[0], y * SS - bb[1] ), txt, fill=cor, font=f )
-        if txt == 'O CODEX':
+        if txt == 'NEXUSRO':
             d.text( ( ( w * SS - ( bb[2] - bb[0] ) ) / 2 - bb[0] + SS * 0.7, y * SS - bb[1] ), txt, fill=cor, font=f )
     d.rectangle( ( ( w / 2 - 40 ) * SS, 154 * SS, ( w / 2 + 40 ) * SS, 156 * SS ), fill=BASE )
     return big.resize( ( w, h ), Image.LANCZOS )
@@ -727,7 +727,7 @@ def _do_cliente( caminho ):
     import io, grf
     C = os.path.join( os.path.dirname( __file__ ), '..', '..', '..', 'Cliente 2025' ) + os.sep
     chave = ( 'data\\texture\\' + PASTA.split( 'texture\\' )[1] + caminho ).encode( 'cp949' ).lower()
-    for n in ( 'estilo.grf', 'codex2.grf', 'codex.grf', 'default.grf', 'data.grf', 'kro.grf' ):
+    for n in ( 'estilo.grf', 'nexusro2.grf', 'nexusro.grf', 'default.grf', 'data.grf', 'kro.grf' ):
         try:
             g = grf.Grf( C + n )
         except Exception:

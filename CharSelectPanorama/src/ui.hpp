@@ -11,7 +11,7 @@
 
 #include "input.hpp"
 
-// Interface nova da seleção no estilo "alojamento" (Tree of Savior) com o tema O Codex:
+// Interface nova da seleção no estilo "alojamento" (Tree of Savior) com o tema NexusRO:
 // todos os personagens ficam no mapa com placas de nome, a câmera segue o selecionado,
 // lista com miniaturas à direita e botões que acionam os controles nativos via input::.
 namespace ui {

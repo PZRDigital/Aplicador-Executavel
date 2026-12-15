@@ -1,5 +1,5 @@
 // Dois modos de carga, decididos pelo nome do arquivo:
-//  - d3d9.dll (proxy): o Codex.exe carrega este arquivo da pasta do cliente, que repassa
+//  - d3d9.dll (proxy): o NexusRO.exe carrega este arquivo da pasta do cliente, que repassa
 //    tudo ao d3d9.dll do sistema e instala os hooks da seleção;
 //  - outro nome (ex.: codex_ui.dll, importado pelo exe via patch de DLL do WARP): desvia a
 //    importação d3d9.dll!Direct3DCreate9Ex do executável. Exporta "Init" no ordinal 1.
@@ -12,6 +12,7 @@
 #include "d3d_hooks.hpp"
 #include "game.hpp"
 #include "lgp.hpp"
+#include "guardiao.hpp"
 #include "skin.hpp"
 #include "log.hpp"
 
@@ -156,13 +157,14 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID ){
 		logger::Init();
 		config::Load();
 		if( config::Get().enabled ){
+			if( config::Feature( config::FEAT_GUARD ) ) guardiao::Install( instance ); // antes dos desvios: acompanha os VirtualProtect do framework
 			client::Install();
-			if( config::Feature( config::FEAT_HUD ) || config::Feature( config::FEAT_ITEMWND ) || config::Feature( config::FEAT_MENU ) || config::Feature( config::FEAT_QUESTWND ) || config::Feature( config::FEAT_PETWND ) || config::Feature( config::FEAT_LGP ) ) game::InstallEarly();
+			if( config::Feature( config::FEAT_HUD ) || config::Feature( config::FEAT_ITEMWND ) || config::Feature( config::FEAT_MENU ) || config::Feature( config::FEAT_QUESTWND ) || config::Feature( config::FEAT_PETWND ) || config::Feature( config::FEAT_LGP ) || config::Feature( config::FEAT_GUARD ) ) game::InstallEarly(); // tabela de pacotes
 			if( config::Feature( config::FEAT_HUD ) ) skin::InstallFiles(); // chat do Zero e atributos em português
 			if( config::Feature( config::FEAT_HUD ) ) game::DisableStatusWindow(); // atributos ficam na janela Personagem (Alt+Q)
-			if( config::Feature( config::FEAT_HUD ) ) charwnd::Install(); // janela Personagem desenhada pelo cliente
-			if( config::Feature( config::FEAT_HUD ) ) charwnd::InstallSkills(); // e a de habilidades
-			if( config::Feature( config::FEAT_HUD ) ) charwnd::InstallInventory(); // e o inventário
+			if( config::Feature( config::FEAT_EQUIPWND ) ) charwnd::Install(); // janela Personagem desenhada pelo cliente (sem a opção, vem do patch NexusWindowsHexed)
+			if( config::Feature( config::FEAT_SKILLWND ) ) charwnd::InstallSkills(); // e a de habilidades
+			if( config::Feature( config::FEAT_INVWND ) ) charwnd::InstallInventory(); // e o inventário (sem a opção, vem do patch NexusWindowsHexed; armazém, carrinho e pesquisa dependem dele)
 			if( config::Feature( config::FEAT_HUD ) ) charwnd::InstallStorage(); // e o armazém
 			if( config::Feature( config::FEAT_HUD ) ) charwnd::InstallCartAndSearch(); // carrinho e pesquisa do armazém
 			if( config::Feature( config::FEAT_HUD ) ) charwnd::InstallItemWindow(); // e a descrição do item

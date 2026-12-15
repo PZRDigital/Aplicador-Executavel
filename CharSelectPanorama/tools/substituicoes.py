@@ -100,6 +100,10 @@ def main():
     print( 'paletas de montaria: %d' % copias )
     open( os.path.join( dest, 'lista.txt' ), 'w', encoding='utf-8' ).write( '\n'.join( lista ) + '\n' )
     print( 'substituições: %d imagens em %s' % ( len( lista ), os.path.normpath( dest ) ) )
+    # imagens que vêm direto do GRF (DATA.INI), sem a DLL (ex.: Alt+S): tools/skin_para_grf.py
+    import skin_para_grf
+    sys.argv = [ 'skin_para_grf.py', dest, os.path.join( saida, '..', 'nexus_hexed.grf' ) ]
+    skin_para_grf.main()
 
 
 if __name__ == '__main__':

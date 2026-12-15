@@ -10,7 +10,7 @@ O que é o "executável hexed"?
 
 Executável que já recebeu a interface
   Também pode ser usado: o aplicador retira a interface anterior e aplica a atual só com as
-  alterações marcadas. Serve para acrescentar ou tirar alterações (ex.: um Codex.exe só com a
+  alterações marcadas. Serve para acrescentar ou tirar alterações (ex.: um NexusRO.exe só com a
   tela de login passa a ter também a seleção) e para atualizar a interface para a versão nova
   sem precisar do executável hexed. O resultado é idêntico ao de aplicar direto no hexed.
   No WARP: não é mais preciso o patch de DLL "codex_ui", e a opção de ASLR deve ficar desligada.
@@ -35,10 +35,13 @@ Como usar
      Menu                           menu de ícones do Ragnarok Zero (canto inferior direito)
      Quests                         Alt+U no estilo do Ragnarok Zero (abas, filtro, busca e detalhes)
      Pokédex                        Alt+J (janela do pet) como Pokédex, com o pet animado
+     Guardião (proteção)            proteção do cliente exigida pelo servidor (conf/guardiao.conf);
+                                    usa a chave do painel 4 (GERAR / COPIAR), que tem de ser a mesma de
+                                    conf/import/guardiao.conf no emulador. Não mostra nada na tela.
    O que ficar desmarcado continua como no Ragnarok original. As marcações são lembradas.
 4. Clique em APLICAR INTERFACE.
 5. O resultado vai para a pasta "Aplicados\<data e hora>\" (botão ABRIR PASTA APLICADOS):
-     Codex.exe   executável com a interface embutida (nenhuma .dll é necessária)
+     NexusRO.exe   executável com a interface embutida (nenhuma .dll é necessária)
      char.grf    mapa 3D, ícones, fontes e configurações da interface
      COMO INSTALAR.txt  lista as alterações aplicadas nesse executável
 6. Copie esses dois arquivos para a pasta do cliente, substituindo os existentes.
@@ -46,7 +49,7 @@ Como usar
 Cada aplicação gera uma pasta nova, então as anteriores ficam guardadas.
 Arquivos do jogador ficam em savedata\charselect\ no cliente (criados sozinhos).
 Se houver uma d3d9.dll ou codex_ui.dll antiga da interface na pasta do cliente, apague-as.
-Só funciona na versão do cliente Codex.exe 2025-06-04; outras versões são recusadas.
+Só funciona na versão do cliente NexusRO.exe 2025-06-04; outras versões são recusadas.
 
 Linha de comando (automação)
   "Aplicador NexusRO.exe" <executável hexed> [/semgrf] [/alteracoes=login,selecao,criacao,chave,combate,fade,status,item,equip,inventario,habilidades,menu,quests,pokedex]

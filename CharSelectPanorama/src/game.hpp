@@ -8,7 +8,7 @@
 #include "client.hpp"
 
 // Dentro do jogo: dados do personagem (sessão do cliente), equipamentos (pacotes do map-server)
-// e as janelas nativas que a interface O Codex substitui.
+// e as janelas nativas que a interface NexusRO substitui.
 namespace game {
 	// Antes do cliente iniciar: copia a tabela de tamanhos de pacote que ele registra
 	// (0xA87960(id, tamanho, mínimo, flag); tamanho -1 = variável).
@@ -299,6 +299,12 @@ namespace game {
 
 	// Ações: pacotes pela rotina de envio do próprio cliente (cifra o id como ele faz)
 	bool SendPacket( const void* data, int len );
+	// Tamanho do pacote na tabela do cliente: 0 = desconhecido, -1 = variável
+	int PacketLen( uint16_t id );
+	// Desvio único de CRagConnection::SendPacket (instalado em InstallEarly). Cada filtro vê o pacote
+	// em claro e devolve true para consumi-lo (não vai ao servidor), como os comandos do LGP no chat.
+	using SendFilter = bool ( * )( int len, const void* buf );
+	bool AddSendFilter( SendFilter f );
 	void StatusUp( int stat );                 // 0 = FOR ... 5 = SOR
 	void EquipItem( int index, uint32_t location );
 	void UnequipItem( int index );

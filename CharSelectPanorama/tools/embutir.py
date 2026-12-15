@@ -1,16 +1,16 @@
-"""Embute a interface (codex_ui.dll compilada) dentro do Codex.exe: nenhum .dll na pasta do cliente.
+"""Embute a interface (codex_ui.dll compilada) dentro do NexusRO.exe: nenhum .dll na pasta do cliente.
 
-Uso: python3 embutir.py <Codex.exe gerado pelo WARP> <dll> <saída .exe>
+Uso: python3 embutir.py <NexusRO.exe gerado pelo WARP> <dll> <saída .exe>
 
 Como funciona:
   - a DLL é "montada" (seções nos seus endereços) numa seção nova do executável (.codex),
-    já realocada para o endereço final (o Codex.exe não usa ASLR);
+    já realocada para o endereço final (o NexusRO.exe não usa ASLR);
   - as importações da DLL entram na tabela de importação do executável (o Windows resolve);
   - o ponto de entrada do executável passa por um trecho que chama a inicialização da DLL
     e depois segue para o início original do jogo.
 A importação "codex_ui.dll" (patch de DLL do WARP), se existir, é retirada.
 """
-import struct, sys
+import hashlib, struct, sys
 import pefile
 
 def align(v, a): return (v + a - 1) // a * a

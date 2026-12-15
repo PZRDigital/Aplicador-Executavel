@@ -14,6 +14,7 @@
 #include "config.hpp"
 #include "gfx.hpp"
 #include "game.hpp"
+#include "guardiao.hpp"
 #include "itemdb.hpp"
 #include "lgp.hpp"
 #include "input.hpp"
@@ -197,7 +198,7 @@ namespace {
 		base->Release();
 	}
 
-	// Identifica quem chamou o desenho: hash dos primeiros endereços de retorno no Codex.exe
+	// Identifica quem chamou o desenho: hash dos primeiros endereços de retorno no NexusRO.exe
 	void ReadCaller( DrawInfo& info ){
 		void* frames[12];
 		USHORT n = RtlCaptureStackBackTrace( 0, 12, frames, nullptr );
@@ -953,7 +954,7 @@ namespace {
 			return Verdict::Pass;
 		}
 
-		// Telas de entrada: mapa ao fundo, interface O Codex e janelas nativas escondidas
+		// Telas de entrada: mapa ao fundo, interface NexusRO e janelas nativas escondidas
 		if( g_loginActive && LoginPhase() ){
 			if( g_phase == Phase::Background && CoversViewport( dev, info ) ){
 				g_phase = Phase::After;
@@ -961,7 +962,7 @@ namespace {
 					FillDark( dev );
 				}
 				DrawLoginUi( dev );
-				note = "<== FUNDO + LOGIN O CODEX";
+				note = "<== FUNDO + LOGIN NEXUSRO";
 				return Verdict::Skip;
 			}
 			if( InLoginWindow( info ) ){
@@ -1243,7 +1244,7 @@ namespace {
 	// ---------------------------------------------------------------- dentro do jogo
 	// Janelas nativas substituídas: a barra de status (UIBasicInfoWnd), a descrição do item
 	// (UIItemCollectionWnd) e a comparação com o equipado (UIItemCollection_ComparisonWnd).
-	// Os blocos de textura delas somem e, no lugar do primeiro, entra o desenho O Codex
+	// Os blocos de textura delas somem e, no lugar do primeiro, entra o desenho NexusRO
 	// (mantém a ordem das janelas: o que estiver por cima continua por cima).
 	struct WindowTile {
 		IDirect3DBaseTexture9* tex = nullptr;
@@ -1342,6 +1343,7 @@ namespace {
 	// Minimapa: o mapa (textura 512x512 da janela nativa, 128x128) ampliado 2x num quadrado no canto superior
 	// direito; seta do personagem e marcadores só mudam de lugar; o resto da janela (zoom, coordenadas) some
 	constexpr float MM_K = 2.0f, MM_SIZE = 256.0f, MM_MARGIN = 12.0f;
+	constexpr bool MM_ENLARGED = false; // false = minimapa nativo, no tamanho e lugar padrão do cliente
 	client::WndRect g_mmRect;
 	bool g_hasMm = false, g_mmFramed = false;
 	float g_mmX = 0, g_mmY = 0;   // canto do mapa na tela (= canto do mapa nativo)
@@ -1840,7 +1842,7 @@ namespace {
 		if( upData != nullptr && info.Height() >= 14 && info.Height() <= 28 && info.Width() >= 24 && upStride >= 20 ){
 			DWORD fvf = 0;
 			dev->GetFVF( &fvf );
-			if( ( fvf & D3DFVF_DIFFUSE ) && *reinterpret_cast<const DWORD*>( static_cast<const BYTE*>( upData ) + 16 ) == 0x66000000 ){
+			if( false /* balão do nome da habilidade: cor padrão do Ragnarok (pedido do usuário) */ && ( fvf & D3DFVF_DIFFUSE ) && *reinterpret_cast<const DWORD*>( static_cast<const BYTE*>( upData ) + 16 ) == 0x66000000 ){
 				ReadTexture( dev, info );
 				ReadCaller( info );
 				if( info.texWidth == 0 && g_windowHash != 0 && g_drawHash == g_windowHash ){
@@ -1904,7 +1906,16 @@ namespace {
 		if( g_hasBasic && upData != nullptr && info.Width() <= 34 && info.Height() <= 34 && reinterpret_cast<const float*>( upData )[2] < 0.01f ){
 			D3DVIEWPORT9 vp;
 			dev->GetViewport( &vp );
-			if( info.minX >= vp.Width - 52.0f && info.maxX <= vp.Width + 1.0f && info.minY >= 150.0f && info.minY < vp.Height - 120.0f ){
+			bool buffZone = info.minX >= vp.Width - 52.0f && info.maxX <= vp.Width + 1.0f && info.minY >= 150.0f && info.minY < vp.Height - 120.0f;
+			if( buffZone ){
+				// o cursor (até 34 px, z = 0) também passa por essa faixa: não é um ícone de buff
+				ReadCaller( info );
+				input::Point rc = input::RealCursor(), oc = input::CursorOffset();
+				float qx = rc.x - oc.x, qy = rc.y - oc.y;
+				bool nearMouse = info.minX >= qx - 40 && info.maxX <= qx + 48 && info.minY >= qy - 40 && info.maxY <= qy + 48;
+				if( ( g_cursorHash != 0 && g_drawHash == g_cursorHash ) || ( nearMouse && g_drawHash != g_windowHash ) ) buffZone = false;
+			}
+			if( buffZone ){
 				int slot;
 				Remap r;
 				{
@@ -2312,7 +2323,7 @@ namespace {
 		bool hasMm = false, hasSc = false;
 		int rows = 1;
 		// minimapa: a janela se posiciona sozinha no canto; o mapa nativo fica em (+1, -1) dela
-		if( game::HudWindowRect( game::HudWnd::Minimap, g_mmRect ) ){
+		if( MM_ENLARGED && game::HudWindowRect( game::HudWnd::Minimap, g_mmRect ) ){
 			float x = W - MM_MARGIN - MM_SIZE, y = MM_MARGIN;
 			hasMm = true;
 			mm = { x, y, x + MM_SIZE, y + MM_SIZE, g_mmRect.x + 1.0f, g_mmRect.y - 1.0f, x, y, MM_K };
@@ -2432,7 +2443,7 @@ namespace {
 		if( wasBoth && !itemOn ) ReopenAfterCompare( wasId, wasItem, wasCmp );
 		ReopenPending();
 		// janela Personagem (só pelo Alt+Q): a de atributos (Alt+A) não abre; fica inteira na tela
-		bool charWnd = GameHudOn( config::FEAT_HUD );
+		bool charWnd = GameHudOn( config::FEAT_EQUIPWND ); // janela Personagem pela DLL só com a opção (senão, patch NexusWindowsHexed)
 		if( charWnd && game::StatusWindowShown() ) game::HideStatusWindow();
 		// as duas janelas de equipamentos (a própria e a de outro jogador) viram a janela Personagem: tamanho, filhos e
 		// encaixes nas nossas posições; ficam inteiras na tela
@@ -2656,9 +2667,10 @@ namespace {
 			game::SubstituteMakeWindow( (int)vp.Width, (int)vp.Height, !charwnd::MakeActive() );
 		}
 
-		if( cfg.uiEnabled ){
+		if( cfg.uiEnabled || guardiao::Ativo() ){
 			chardata::Poll();
 		}
+		guardiao::Poll();
 
 		if( active && cfg.mode == config::BackgroundMode::Over && SUCCEEDED( dev->BeginScene() ) ){
 			DrawScene( dev );
@@ -2927,6 +2939,8 @@ void d3dhooks::OnDirect3DCreated( IDirect3D9* d3d, bool isEx ){
 
 		if( config::Get().uiEnabled ){
 			chardata::LoadTables();
+		}
+		if( config::Get().uiEnabled || guardiao::Ativo() ){
 			chardata::Install();
 		}
 		if( config::Get().debug ){

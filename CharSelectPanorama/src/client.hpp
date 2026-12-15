@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-// Integração com o Codex.exe (cliente 2025-06-04, sem ASLR, base 0x400000).
+// Integração com o NexusRO.exe (cliente 2025-06-04, sem ASLR, base 0x400000).
 // Os endereços abaixo valem SOMENTE para este executável; Install() confere
 // assinaturas antes de aplicar qualquer hook e desativa tudo se não baterem.
 namespace client {

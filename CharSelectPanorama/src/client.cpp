@@ -684,7 +684,7 @@ bool client::Install(){
 		&& memcmp( reinterpret_cast<void*>( SIG_SELECT_PACKET ), sig, sizeof( sig ) ) == 0;
 
 	if( !ok ){
-		logger::Write( "ERRO: executavel diferente do esperado (Codex.exe 2025-06-04). Hooks do cliente desativados." );
+		logger::Write( "ERRO: executavel diferente do esperado (NexusRO.exe 2025-06-04). Hooks do cliente desativados." );
 		return false;
 	}
 

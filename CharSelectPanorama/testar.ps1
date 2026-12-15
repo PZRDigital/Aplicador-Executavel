@@ -1,7 +1,7 @@
 ﻿# Ferramentas de teste da seleção: compilar, abrir o cliente, capturar a tela e clicar.
 # Uso: powershell -ExecutionPolicy Bypass -File testar.ps1 <acao> [args]
-#   compilar            compila Release|Win32 (bin\Release\d3d9.dll); tools/publicar.sh embute no Codex.exe
-#   abrir               fecha o Codex (se aberto) e abre pelo #Start.bat
+#   compilar            compila Release|Win32 (bin\Release\d3d9.dll); tools/publicar.sh embute no NexusRO.exe
+#   abrir               fecha o NexusRO (se aberto) e abre pelo #Start.bat
 #   captura <nome>      salva a área do cliente em CharSelectPanorama\testes\<nome>.png
 #   clique <x> <y>      clique esquerdo em coordenadas do cliente
 #   duplo <x> <y>       clique duplo
@@ -13,7 +13,7 @@
 #   arrastar <x,y> <x2,y2>  segura o botão em x,y, arrasta até x2,y2 capturando quadros em testes\rajada\
 #   percorrer <x,y> <x2,y2> move o mouse (sem apertar) de x,y até x2,y2 capturando quadros em testes\rajada\
 #   roda <n> [x,y]      gira a roda do mouse n vezes (negativo = para baixo/afastar) no ponto x,y
-#   fechar              encerra o Codex
+#   fechar              encerra o NexusRO
 param(
 	[Parameter(Mandatory = $true)][string]$Acao,
 	[string]$A,
@@ -44,9 +44,9 @@ public static class W {
 
 function Janela {
 	# CODEX_ULTIMO=1: o cliente aberto por último (teste com dois clientes)
-	$todos = Get-Process Codex -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\Codex.exe' } | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime
+	$todos = Get-Process NexusRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\NexusRO.exe' } | Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime
 	$p = if ($env:CODEX_ULTIMO) { $todos | Select-Object -Last 1 } else { $todos | Select-Object -First 1 }
-	if (-not $p) { throw 'Janela do Codex nao encontrada' }
+	if (-not $p) { throw 'Janela do NexusRO nao encontrada' }
 	return $p.MainWindowHandle
 }
 
@@ -67,11 +67,11 @@ switch ($Acao) {
 		$msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
 		& $msbuild (Join-Path $projeto 'CharSelectPanorama.vcxproj') /p:Configuration=Release /p:Platform=Win32 /m /v:minimal /nologo
 		if ($LASTEXITCODE -ne 0) { throw "Falha na compilacao ($LASTEXITCODE)" }
-		$c = Get-Process Codex -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\Codex.exe' }; if ($c) { $c | Stop-Process -Force; Start-Sleep -Seconds 1 }
-		Write-Host 'OK: compilado (bin\Release\d3d9.dll); use tools/publicar.sh para embutir no Codex.exe'
+		$c = Get-Process NexusRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\NexusRO.exe' }; if ($c) { $c | Stop-Process -Force; Start-Sleep -Seconds 1 }
+		Write-Host 'OK: compilado (bin\Release\d3d9.dll); use tools/publicar.sh para embutir no NexusRO.exe'
 	}
 	'abrir' {
-		Get-Process Codex -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\Codex.exe' } | Stop-Process -Force
+		Get-Process NexusRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\NexusRO.exe' } | Stop-Process -Force
 		Start-Process -FilePath (Join-Path $cliente '#Start.bat') -WorkingDirectory $cliente
 		Write-Host 'OK: cliente iniciado'
 	}
@@ -231,6 +231,6 @@ switch ($Acao) {
 				$g.Dispose(); $gs.Dispose(); $bmp.Dispose(); $small.Dispose()
 		Write-Host "OK: movido de $A para $B, $n quadros em $dir"
 	}
-	'fechar' { Get-Process Codex -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\Codex.exe' } | Stop-Process -Force; Write-Host 'OK: cliente fechado' }
+	'fechar' { Get-Process NexusRO -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Cliente 2025\NexusRO.exe' } | Stop-Process -Force; Write-Host 'OK: cliente fechado' }
 	default { throw "Acao desconhecida: $Acao" }
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila a interface, embute no Codex.exe e gera a char.grf; instala no cliente.
+# Compila a interface, embute no NexusRO.exe e gera a char.grf; instala no cliente.
 # Uso: tools/publicar.sh [--sem-grf]
 #   base/Codex_warp.exe = executável gerado pelo WARP (sem a interface). Troque-o ao refazer o diff.
 set -e
@@ -14,10 +14,10 @@ if echo "$SAIDA" | grep -qE " error |Falha na compilacao"; then
 	exit 1
 fi
 test -f bin/Release/d3d9.dll
-# só o cliente (o nome "Codex" também é de outros programas)
-powershell.exe -Command "Get-Process Codex -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '*\\Cliente 2025\\Codex.exe' } | Stop-Process -Force; Start-Sleep 1" || true
-python3 tools/embutir.py base/Codex_warp.exe bin/Release/d3d9.dll dist/Codex.exe
-cp dist/Codex.exe "$CLIENTE/Codex.exe"
+# só o cliente (o nome "NexusRO" também é de outros programas)
+powershell.exe -Command "Get-Process NexusRO -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '*\\Cliente 2025\\NexusRO.exe' } | Stop-Process -Force; Start-Sleep 1" || true
+python3 tools/embutir.py base/Codex_warp.exe bin/Release/d3d9.dll dist/NexusRO.exe
+cp dist/NexusRO.exe "$CLIENTE/NexusRO.exe"
 if [ "$1" != "--sem-grf" ]; then
 	# opções aleatórias e dados extras dos itens: GRFs do cliente e db do emulador
 	rm -rf dist/charselect/skin
@@ -33,7 +33,7 @@ if [ "$1" != "--sem-grf" ]; then
 	python3 tools/criar_grf.py dist/charselect dist/char.grf
 	cp dist/char.grf "$CLIENTE/char.grf"
 fi
-echo "OK: Codex.exe${1:+} e char.grf instalados no cliente"
+echo "OK: NexusRO.exe${1:+} e char.grf instalados no cliente"
 
 # Aplicador de Executavel: recompila com a interface nova embutida e atualiza a char.grf dele
 APLIC=".."

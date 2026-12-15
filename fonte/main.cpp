@@ -1,5 +1,5 @@
 // Aplicador NexusRO: embute a interface NexusRO (login, seleção e criação) no executável hexed (gerado pelo WARP).
-// O resultado vai para "Aplicados\<data>\" ao lado do aplicador: Codex.exe + char.grf, prontos para copiar no cliente.
+// O resultado vai para "Aplicados\<data>\" ao lado do aplicador: NexusRO.exe + char.grf, prontos para copiar no cliente.
 #include <windows.h>
 #include <windowsx.h>
 #include <commctrl.h>
@@ -8,6 +8,7 @@
 #include <gdiplus.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <wincrypt.h>
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -21,6 +22,7 @@
 #pragma comment( lib, "shell32.lib" )
 #pragma comment( lib, "shlwapi.lib" )
 #pragma comment( lib, "gdiplus.lib" )
+#pragma comment( lib, "advapi32.lib" )
 #pragma comment( linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"" )
 
 namespace {
@@ -33,6 +35,7 @@ namespace {
 
 	enum { ID_ENTRADA = 1001, ID_PROCURAR, ID_APLICAR, ID_ABRIR, ID_LOG, ID_OPCAO = 1100 };
 	const int W = 720, H = 1024;
+	const int Y_APLICAR = 786, Y_REGISTRO = 848;
 
 	// ---------------------------------------------------------------- alterações (caixas de seleção)
 	struct Opcao {
@@ -142,12 +145,12 @@ namespace {
 	}
 
 	// ---------------------------------------------------------------- trabalho
-	// Gera Aplicados\<data>\Codex.exe (+ char.grf + instruções). Devolve a pasta em "pasta".
+	// Gera Aplicados\<data>\NexusRO.exe (+ char.grf + instruções). Devolve a pasta em "pasta".
 	bool Executar( const std::wstring& entrada, bool copiarGrf, unsigned alteracoes, std::wstring& pasta, void ( *log )( const std::wstring&, int ) ){
 		log( L"Executável hexed: " + entrada, 0 );
 		log( L"Alterações: " + NomesAlteracoes( alteracoes ), 0 );
-		if( !( alteracoes & ( embutir::LOGIN | embutir::SELECAO ) ) ){
-			log( L"Marque pelo menos a tela de login ou a seleção de personagem.", 2 );
+		if( !( alteracoes & ~embutir::GUARDIAO ) ){
+			log( L"Marque pelo menos uma alteração.", 2 );
 			return false;
 		}
 		std::vector<unsigned char> exe, out;
@@ -168,8 +171,8 @@ namespace {
 		CreateDirectoryW( PastaAplicados().c_str(), nullptr );
 		pasta = PastaAplicados() + data + L"\\";
 		if( !CreateDirectoryW( pasta.c_str(), nullptr ) ){ log( L"Não foi possível criar a pasta " + pasta, 2 ); return false; }
-		if( !Gravar( pasta + L"Codex.exe", out.data(), out.size() ) ){ log( L"Não foi possível gravar o Codex.exe.", 2 ); return false; }
-		log( L"Codex.exe gerado.", 0 );
+		if( !Gravar( pasta + L"NexusRO.exe", out.data(), out.size() ) ){ log( L"Não foi possível gravar o NexusRO.exe.", 2 ); return false; }
+		log( L"NexusRO.exe gerado.", 0 );
 		if( copiarGrf ){
 			std::wstring grf = PastaDoApp() + L"char.grf";
 			if( !Existe( grf ) ) log( L"char.grf não está ao lado do aplicador; não foi incluída.", 1 );
@@ -180,7 +183,7 @@ namespace {
 			L"COMO INSTALAR\r\n"
 			L"=============\r\n\r\n"
 			L"Copie os arquivos desta pasta para a pasta do cliente, substituindo os existentes:\r\n"
-			L"  - Codex.exe  (executável com a interface NexusRO embutida)\r\n"
+			L"  - NexusRO.exe  (executável com a interface NexusRO embutida)\r\n"
 			L"  - char.grf   (mapa 3D, ícones, fontes e configurações da interface)\r\n\r\n"
 			L"Alterações aplicadas neste executável:\r\n";
 		for( const Opcao& o : g_opcoes ){
@@ -188,6 +191,9 @@ namespace {
 		}
 		leia += L"\r\nNão é preciso nenhuma .dll. Se houver uma d3d9.dll ou codex_ui.dll antiga da interface\r\n"
 			L"na pasta do cliente, apague-as.\r\n";
+		leia += L"\r\nGUARDIÃO\r\n"
+			L"O Guardião é o guardiao.dll (fica ao lado do NexusRO.exe, não é gerado por este aplicativo). Sem ele o jogo não abre.\r\n"
+			L"Grave a chave nele com tools\\guardiao_chave.py e regenere o manifesto de arquivos.\r\n";
 		{
 			int n = WideCharToMultiByte( CP_UTF8, 0, leia.c_str(), (int)leia.size(), nullptr, 0, nullptr, nullptr );
 			std::string u( n, '\0' );
@@ -311,12 +317,12 @@ namespace {
 		Retangulo( dc, campo, CAMPO );
 		Moldura( dc, campo, GetFocus() == g_entrada ? AZUL : BORDA );
 		Escrever( dc, g_texto, TEXTO_2,
-			L"É o executável que o WARP gera depois de aplicar os patches (o \"diffado\"). Também aceita um Codex.exe que "
+			L"É o executável que o WARP gera depois de aplicar os patches (o \"diffado\"). Também aceita um NexusRO.exe que "
 			L"já recebeu a interface: ele é refeito com as alterações marcadas. Dá para arrastar o arquivo para cá.",
 			Ret( 40, 220, W - 80, 70 ), DT_LEFT | DT_TOP | DT_WORDBREAK );
 		Retangulo( dc, Ret( 40, 296, W - 80, 1 ), LINHA );
 		Escrever( dc, g_rotulo, APAGADO, L"2   DESTINO", Ret( 40, 308, 600, 18 ) );
-		Escrever( dc, g_texto, TEXTO, L"Aplicados\\<data e hora>\\   →   Codex.exe  +  char.grf", Ret( 40, 330, W - 80, 20 ) );
+		Escrever( dc, g_texto, TEXTO, L"Aplicados\\<data e hora>\\   →   NexusRO.exe  +  char.grf", Ret( 40, 330, W - 80, 20 ) );
 		Escrever( dc, g_texto, TEXTO_2, L"Depois, copie o conteúdo da pasta gerada para a pasta do cliente, substituindo os arquivos.",
 			Ret( 40, 356, W - 80, 20 ) );
 
@@ -328,10 +334,10 @@ namespace {
 			Ret( 40, 746, W - 80, 20 ) );
 
 		// registro
-		RECT pr = Ret( 20, 848, W - 40, 118 );
+		RECT pr = Ret( 20, Y_REGISTRO, W - 40, 118 );
 		Janela( dc, pr );
-		Escrever( dc, g_rotulo, APAGADO, L"REGISTRO", Ret( 36, 856, 200, 18 ) );
-		RECT lg = Ret( 32, 876, W - 64, 80 );
+		Escrever( dc, g_rotulo, APAGADO, L"REGISTRO", Ret( 36, Y_REGISTRO + 8, 200, 18 ) );
+		RECT lg = Ret( 32, Y_REGISTRO + 28, W - 64, 80 );
 		Retangulo( dc, lg, CAMPO );
 		Moldura( dc, lg, BORDA );
 		// assinatura numa etiqueta clara, legível sobre a imagem
@@ -476,8 +482,8 @@ namespace {
 					g_opcoes[i].h = Controle( L"BUTTON", g_opcoes[i].nome, BS_OWNERDRAW,
 						Ret( 32 + col * 330, 450 + lin * 42, 318, 40 ), ID_OPCAO + i, g_botao );
 				}
-				g_aplicar = Controle( L"BUTTON", L"APLICAR INTERFACE", BS_OWNERDRAW, Ret( 20, 786, W - 40, 50 ), ID_APLICAR, g_botaoGrande );
-				g_log = Controle( L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, Ret( 38, 880, W - 76, 72 ), ID_LOG, g_mono );
+				g_aplicar = Controle( L"BUTTON", L"APLICAR INTERFACE", BS_OWNERDRAW, Ret( 20, Y_APLICAR, W - 40, 50 ), ID_APLICAR, g_botaoGrande );
+				g_log = Controle( L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, Ret( 38, Y_REGISTRO + 32, W - 76, 72 ), ID_LOG, g_mono );
 				g_abrir = Controle( L"BUTTON", L"ABRIR PASTA APLICADOS", BS_OWNERDRAW, Ret( 20, H - 48, 220, 34 ), ID_ABRIR, g_botao );
 				SendMessageW( g_entrada, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM( 2, 2 ) );
 				LogJanela( L"Escolha o executável hexed e clique em Aplicar interface.", 0 );
@@ -620,7 +626,7 @@ int WINAPI wWinMain( HINSTANCE inst, HINSTANCE, LPWSTR, int show ){
 	wc.lpfnWndProc = Proc;
 	wc.hInstance = inst;
 	wc.hCursor = LoadCursor( nullptr, IDC_ARROW );
-	wc.lpszClassName = L"AplicadorCodex";
+	wc.lpszClassName = L"AplicadorNexusRO";
 	wc.hIcon = LoadIconW( inst, MAKEINTRESOURCEW( IDI_APP ) );
 	wc.hIconSm = wc.hIcon;
 	RegisterClassExW( &wc );

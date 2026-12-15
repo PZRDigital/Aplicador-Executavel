@@ -1,4 +1,4 @@
-// Skin escura das janelas do jogo (estilo Ragnarok Zero, cores O Codex).
+// Skin escura das janelas do jogo (estilo Ragnarok Zero, cores NexusRO).
 //  - Imagens: o cliente procura cada arquivo primeiro no disco (CreateFileA) e só depois nas GRFs.
 //    Se a char.grf tiver a versão recolorida (skin\<fnv>.<ext>, gerada por tools\skin.py), ela é
 //    copiada para savedata\charselect\skin\ e aberta no lugar da original.

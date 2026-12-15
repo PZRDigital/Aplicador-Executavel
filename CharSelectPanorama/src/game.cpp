@@ -1,6 +1,7 @@
 #include <set>
 #include "game.hpp"
 #include "lgp.hpp"
+#include "guardiao.hpp"
 
 #include <winsock2.h>
 
@@ -190,6 +191,7 @@ namespace {
 	}
 
 	void Handle( uint16_t id, const uint8_t* b, size_t len ){
+		guardiao::OnPacket( id, b, len ); // map-servers anunciados (destinos permitidos)
 		if( config::Feature( config::FEAT_LGP ) ) lgp::OnPacket( id, b, len );
 		if( id == 0x00B4 && len > 8 ) NpcSay( Rd<uint32_t>( b, 4 ), reinterpret_cast<const char*>( b + 8 ), len - 8 ); // ZC_SAY_DIALOG
 		if( id == 0x00B6 && len >= 6 ){ std::lock_guard<std::mutex> g( g_npcLock ); g_npcFresh = true; g_npcWait = 2; } // ZC_CLOSE_DIALOG
@@ -473,7 +475,7 @@ namespace {
 			&& Peek( w + client::OFS_WND_WIDTH, r.w ) && Peek( w + client::OFS_WND_HEIGHT, r.h ) && r.w > 0 && r.h > 0;
 	}
 
-	// Globais da sessão (Codex.exe 2025-06-04); conferidas em InstallEarly
+	// Globais da sessão (NexusRO.exe 2025-06-04); conferidas em InstallEarly
 	constexpr uintptr_t S_JOB = 0x15D4728;
 	constexpr uintptr_t S_BASE_EXP = 0x15D4730, S_BASE_NEXT = 0x15D4738, S_JOB_EXP = 0x15D4740, S_JOB_NEXT = 0x15D4748;
 	constexpr uintptr_t S_BASE_LEVEL = 0x15D4750, S_JOB_LEVEL = 0x15D4758;
@@ -481,6 +483,61 @@ namespace {
 	constexpr uintptr_t S_HP = 0x15D8668, S_MAX_HP = 0x15D866C, S_SP = 0x15D8670, S_MAX_SP = 0x15D8674;
 	constexpr uintptr_t S_NAME = 0x15DB2B8;
 	bool g_sessionOk = false;
+	// CRagConnection::SendPacket (0xBFC400) conferido em InstallEarly, antes do desvio
+	bool g_sendSigOk = false;
+
+	// ---------------------------------------------------------------- desvio único do SendPacket
+	using SendPacketFn = bool( __thiscall* )( void*, int, const void* );
+	SendPacketFn g_sendTramp = nullptr;
+	game::SendFilter g_sendFilters[8] = {};
+	int g_nSendFilters = 0;
+
+	// O SendPacket devolve true sem enviar quando a conexão está marcada (+0x6C) ou sem socket (+4 == -1)
+	bool VaiSair( void* conn ){
+		__try{
+			uintptr_t c = reinterpret_cast<uintptr_t>( conn );
+			return c != 0 && *reinterpret_cast<const uint8_t*>( c + 0x6C ) == 0 && *reinterpret_cast<const int32_t*>( c + 4 ) != -1;
+		}__except( EXCEPTION_EXECUTE_HANDLER ){
+			return false;
+		}
+	}
+
+	bool __fastcall HookSendPacket( void* conn, void*, int len, const void* buf ){
+		for( int i = 0; i < g_nSendFilters; i++ ){
+			if( g_sendFilters[i]( len, buf ) ) return true;
+		}
+		const void* alvo = buf;
+		int n = len;
+		uint8_t embrulho[2048];
+		if( VaiSair( conn ) ){
+			if( guardiao::EmbrulharEnvio( len, buf, embrulho, sizeof( embrulho ), n ) ) alvo = embrulho; // cifra do Guardião
+			guardiao::ContarEnvio( n );
+		}
+		return g_sendTramp( conn, n, alvo );
+	}
+
+	void InstalarEnvio(){
+		uint8_t* fn = reinterpret_cast<uint8_t*>( 0xBFC400 );
+		uint8_t* tramp = static_cast<uint8_t*>( VirtualAlloc( nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE ) );
+		if( tramp == nullptr ) return;
+		memcpy( tramp, fn, 6 ); // push ebp; mov ebp, esp; push esi; mov esi, ecx
+		tramp[6] = 0xE9;
+		*reinterpret_cast<int32_t*>( tramp + 7 ) = (int32_t)( ( fn + 6 ) - ( tramp + 11 ) );
+		g_sendTramp = reinterpret_cast<SendPacketFn>( tramp );
+		DWORD old;
+		VirtualProtect( fn, 6, PAGE_EXECUTE_READWRITE, &old );
+		fn[0] = 0xE9;
+		*reinterpret_cast<int32_t*>( fn + 1 ) = (int32_t)( reinterpret_cast<uint8_t*>( &HookSendPacket ) - ( fn + 5 ) );
+		fn[5] = 0x90;
+		VirtualProtect( fn, 6, old, &old );
+		FlushInstructionCache( GetCurrentProcess(), fn, 6 );
+	}
+}
+
+bool game::AddSendFilter( SendFilter f ){
+	if( g_sendTramp == nullptr || g_nSendFilters >= (int)( sizeof( g_sendFilters ) / sizeof( g_sendFilters[0] ) ) ) return false;
+	g_sendFilters[g_nSendFilters++] = f;
+	return true;
 }
 
 namespace {
@@ -490,6 +547,8 @@ namespace {
 	ConnectFn o_connect = nullptr;
 	int WSAAPI Hook_connect( uintptr_t s, const void* addr, int len ){
 		game::OnClose( s );
+		guardiao::VerificarDestino( addr, len );
+		guardiao::OnConexao( s, true );
 		if( config::Get().debug ) logger::Write( "connect: socket %u (leitura de pacotes reiniciada)", (unsigned)s );
 		return o_connect( s, addr, len );
 	}
@@ -511,6 +570,9 @@ void game::InstallEarly(){
 	// UIBasicInfoWnd::OnDraw lê a EXP da sessão: mov esi, [0x15D4738]
 	const uint8_t sigSession[] = { 0x8B, 0x35, 0x38, 0x47, 0x5D, 0x01 };
 	g_sessionOk = memcmp( reinterpret_cast<void*>( 0x959966 ), sigSession, sizeof( sigSession ) ) == 0;
+	const uint8_t sigSend[] = { 0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1, 0x80, 0x7E, 0x6C, 0x00 }; // push ebp ... cmp byte [esi+6Ch], 0
+	g_sendSigOk = memcmp( reinterpret_cast<void*>( 0xBFC400 ), sigSend, sizeof( sigSend ) ) == 0;
+	if( g_sendSigOk && g_sendTramp == nullptr ) InstalarEnvio();
 
 	const uint8_t expect[] = { 0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68 };
 	uint8_t* fn = reinterpret_cast<uint8_t*>( FN_ADD_PACKET );
@@ -716,16 +778,20 @@ static bool CallSend( uint8_t* buf, int len ){
 	}
 }
 
+int game::PacketLen( uint16_t id ){
+	return g_len[id];
+}
+
 bool game::SendPacket( const void* data, int len ){
 	static int ok = -1;
 	if( ok < 0 ){
-		const uint8_t sig[] = { 0x55, 0x8B, 0xEC, 0x56, 0x8B, 0xF1, 0x80, 0x7E, 0x6C, 0x00 }; // push ebp ... cmp byte [esi+6Ch], 0
-		ok = g_sessionOk && memcmp( reinterpret_cast<void*>( FN_SEND_PACKET ), sig, sizeof( sig ) ) == 0 ? 1 : 0;
+		// assinatura conferida em InstallEarly: depois dele o LGP desvia o começo da função
+		ok = g_sessionOk && g_sendSigOk ? 1 : 0;
 		if( !ok ) logger::Write( "AVISO: envio de pacotes do cliente diferente do esperado; ações desativadas" );
 	}
 	if( !ok ) return false;
-	uint8_t buf[64]; // o cliente cifra o id no próprio buffer
-	if( len > (int)sizeof( buf ) ) return false;
+	uint8_t buf[2048]; // o cliente cifra o id no próprio buffer (o rAthena lê no máximo 2 KB por vez de um cliente)
+	if( len <= 0 || len > (int)sizeof( buf ) ) return false;
 	memcpy( buf, data, len );
 	return CallSend( buf, len );
 }

@@ -1,4 +1,4 @@
-"""Ícones de classe em medalhão (tema O Codex), a partir dos ícones do cliente
+"""Ícones de classe em medalhão (tema NexusRO), a partir dos ícones do cliente
 (renewalparty\\icon_jobs_<id>.bmp, os mesmos da bROWiki).
 
 Uso: python3 icones_medalha.py <pasta do cliente> <saída> [tamanho=128]

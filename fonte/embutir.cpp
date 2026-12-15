@@ -150,10 +150,10 @@ embutir::Resultado AplicarBase( const std::vector<unsigned char>& exeBytes, cons
 		return r;
 	}
 	if( eo.ImageBase != 0x400000 ){
-		r.mensagem = L"Base do executável diferente de 0x400000: não parece ser o Codex.exe.";
+		r.mensagem = L"Base do executável diferente de 0x400000: não parece ser o NexusRO.exe.";
 		return r;
 	}
-	// mesmo cliente para o qual a interface foi feita (Codex.exe 2025-06-04)
+	// mesmo cliente para o qual a interface foi feita (NexusRO.exe 2025-06-04)
 	{
 		struct Assin { DWORD va; unsigned char b[5]; int n; const wchar_t* oque; };
 		const Assin as[] = {
@@ -163,12 +163,12 @@ embutir::Resultado AplicarBase( const std::vector<unsigned char>& exeBytes, cons
 		for( const Assin& a : as ){
 			size_t o = exe.Ofs( a.va - eo.ImageBase );
 			if( o == 0 || o + a.n > exe.n || memcmp( exe.d + o, a.b, a.n ) != 0 ){
-				r.mensagem = Fmt( L"Este executável não é da versão do cliente suportada (Codex.exe 2025-06-04): %s diferente.\n"
+				r.mensagem = Fmt( L"Este executável não é da versão do cliente suportada (NexusRO.exe 2025-06-04): %s diferente.\n"
 					L"A interface só funciona nessa versão.", a.oque );
 				return r;
 			}
 		}
-		r.log.push_back( L"Executável reconhecido: Codex.exe 2025-06-04." );
+		r.log.push_back( L"Executável reconhecido: NexusRO.exe 2025-06-04." );
 	}
 	if( dop.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS].Size != 0 ){
 		r.mensagem = L"A interface usa TLS e não pode ser embutida.";
@@ -195,7 +195,8 @@ embutir::Resultado AplicarBase( const std::vector<unsigned char>& exeBytes, cons
 		bool achou = false;
 		for( size_t i = 0; i + 16 <= img.size(); i++ ){
 			if( memcmp( img.data() + i, magic, 12 ) == 0 ){
-				memcpy( img.data() + i + 12, &alteracoes, 4 );
+				unsigned grav = alteracoes; // o Guardião só entra se for marcado
+				memcpy( img.data() + i + 12, &grav, 4 );
 				achou = true;
 				break;
 			}
@@ -205,7 +206,6 @@ embutir::Resultado AplicarBase( const std::vector<unsigned char>& exeBytes, cons
 			return r;
 		}
 	}
-
 	DWORD delta = novaBase - dop.ImageBase;
 	int nReloc = 0;
 	{

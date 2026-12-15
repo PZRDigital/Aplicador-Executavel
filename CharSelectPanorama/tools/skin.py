@@ -1,4 +1,4 @@
-"""Skin escura (estilo Ragnarok Zero, cores O Codex) para as janelas do jogo.
+"""Skin escura (estilo Ragnarok Zero, cores NexusRO) para as janelas do jogo.
 
 Lê as imagens originais da interface nas GRFs do cliente (ordem do DATA.INI), recolore e grava em
 dist/charselect/skin/<fnv>.<ext>, onde <fnv> = FNV-1a 32 bits do caminho pedido pelo cliente em

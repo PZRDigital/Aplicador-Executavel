@@ -1,4 +1,4 @@
-# DLLs extras importadas pelo Codex.exe (patch de DLLs personalizadas do WARP).
+# DLLs extras importadas pelo NexusRO.exe (patch de DLLs personalizadas do WARP).
 # Mantenha o cps.dll: o cliente depende dele.
 -
   Name: cps.dll

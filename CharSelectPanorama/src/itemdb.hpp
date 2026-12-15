@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-// Nomes e descrições dos itens: System\Codex.lub, bRO.lub e itemInfo_EN.lub (a mesma ordem
+// Nomes e descrições dos itens: System\NexusRO.lub, bRO.lub e itemInfo_EN.lub (a mesma ordem
 // do System\iteminfo.lub do cliente; o primeiro arquivo que tiver o item vale).
 namespace itemdb {
 	struct Entry {
