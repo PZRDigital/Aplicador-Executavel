@@ -362,6 +362,14 @@ static void Restyle( uptr c, const char* normal, const char* over, int w, int h 
 	char a[200], b[200];
 	Cat( Cat( a, CODEX_DIR ), normal );
 	Cat( Cat( b, CODEX_DIR ), over );
+	// ja esta com a nossa imagem: nao troca de novo (cada FN_SET_IMAGE procura o arquivo nos GRFs e no disco; a janela se
+	// reorganiza muitas vezes na troca de classe e o cliente travava por segundos)
+	if( I( c + 0x14 ) == w && I( c + 0x18 ) == h && (u32)I( c + 0xBC + 0x10 ) <= 260u ){
+		const char* cur = I( c + 0xBC + 0x14 ) >= 16 ? (const char*)P( c + 0xBC ) : (const char*)( c + 0xBC );
+		int k = 0;
+		while( a[k] && cur[k] == a[k] ) k++;
+		if( !a[k] && !cur[k] ) return;
+	}
 	FN_SET_IMAGE( c, a, 0, 0 );
 	FN_SET_IMAGE( c, b, 1, 0 );
 	FN_SET_IMAGE( c, b, 2, 0 );
