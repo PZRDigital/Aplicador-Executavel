@@ -18,4 +18,10 @@ namespace embutir {
 	// exe: bytes do executável (entrada); dll: bytes da interface; saida: executável final
 	Resultado Aplicar( const std::vector<unsigned char>& exe, const std::vector<unsigned char>& dll, unsigned alteracoes,
 		std::vector<unsigned char>& saida );
+
+	// Sprites HD (SpritesHD/hdspr.cpp): código na seção .hdspr, sempre a última, e desvios no desenho dos sprites.
+	// Devolve false (com o motivo) sem mexer no executável se ele não tiver o código esperado.
+	bool AplicarSprites( std::vector<unsigned char>& exe, const std::vector<unsigned char>& dll, std::wstring& motivo );
+	// Tira a correção, se houver (necessário antes de reaplicar a interface). false = não dá para tirar.
+	bool RetirarSprites( std::vector<unsigned char>& exe, std::wstring& motivo );
 }

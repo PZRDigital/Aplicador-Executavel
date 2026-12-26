@@ -1,5 +1,6 @@
 // Aplicador NexusRO: embute a interface NexusRO (login, seleção e criação) no executável hexed (gerado pelo WARP).
-// O resultado vai para "Aplicados\<data>\" ao lado do aplicador: NexusRO.exe + char.grf, prontos para copiar no cliente.
+// O resultado vai para "Aplicados\<data>\" ao lado do aplicador: NexusRO.exe, pronto para copiar no cliente.
+// A char.grf e a nexus_hexed.grf (ao lado do aplicador) são inseridas direto na nexus_custom.grf do cliente.
 #include <windows.h>
 #include <windowsx.h>
 #include <commctrl.h>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "embutir.hpp"
+#include "grf.hpp"
 #include "resource.h"
 
 #pragma comment( lib, "comctl32.lib" )
@@ -145,13 +147,36 @@ namespace {
 	}
 
 	// ---------------------------------------------------------------- trabalho
-	// Gera Aplicados\<data>\NexusRO.exe (+ char.grf + instruções). Devolve a pasta em "pasta".
-	bool Executar( const std::wstring& entrada, bool copiarGrf, unsigned alteracoes, std::wstring& pasta, void ( *log )( const std::wstring&, int ) ){
+	// nexus_custom.grf que recebe a interface: a que está ao lado do executável escolhido ou a do aplicador.ini
+	std::wstring GrfDestino( const std::wstring& entrada ){
+		size_t b = entrada.find_last_of( L"\\/" );
+		std::wstring p = ( b == std::wstring::npos ? L"" : entrada.substr( 0, b + 1 ) ) + L"nexus_custom.grf";
+		if( Existe( p ) ) return p;
+		wchar_t v[MAX_PATH * 2] = {};
+		GetPrivateProfileStringW( L"grf", L"nexus_custom", L"", v, _countof( v ), ( PastaDoApp() + L"aplicador.ini" ).c_str() );
+		return v;
+	}
+
+	// Gera Aplicados\<data>\NexusRO.exe (+ instruções) e insere a interface na nexus_custom.grf. Devolve a pasta em "pasta".
+	bool Executar( const std::wstring& entrada, bool inserirGrf, unsigned alteracoes, std::wstring& pasta, void ( *log )( const std::wstring&, int ) ){
 		log( L"Executável hexed: " + entrada, 0 );
 		log( L"Alterações: " + NomesAlteracoes( alteracoes ), 0 );
 		if( !( alteracoes & ~embutir::GUARDIAO ) ){
 			log( L"Marque pelo menos uma alteração.", 2 );
 			return false;
+		}
+		// confere a GRF antes de gerar, para não sair executável novo com dados antigos
+		std::wstring destino;
+		std::vector<grf::Origem> origens;
+		if( inserirGrf ){
+			destino = GrfDestino( entrada );
+			if( destino.empty() || !Existe( destino ) ){
+				log( L"nexus_custom.grf não encontrada" + ( destino.empty() ? L"" : L" em " + destino ) + L". Informe o caminho dela em aplicador.ini, seção [grf], nexus_custom=", 2 );
+				return false;
+			}
+			if( !grf::Livre( destino ) ){ log( L"Feche o jogo e aplique de novo: a " + destino + L" está em uso.", 2 ); return false; }
+			origens = { { PastaDoApp() + L"char.grf", "data\\charselect\\" }, { PastaDoApp() + L"nexus_hexed.grf", "" } };
+			for( const auto& o : origens ) if( !Existe( o.caminho ) ){ log( L"Arquivo da interface não encontrado: " + o.caminho, 2 ); return false; }
 		}
 		std::vector<unsigned char> exe, out;
 		const unsigned char* pd;
@@ -159,9 +184,17 @@ namespace {
 		if( !Ler( entrada, exe ) ){ log( L"Não foi possível ler o executável escolhido.", 2 ); return false; }
 		if( !Recurso( IDR_INTERFACE, pd, nd ) ){ log( L"Interface não encontrada dentro do aplicador.", 2 ); return false; }
 		std::vector<unsigned char> dll( pd, pd + nd );
+		std::wstring motivo;
+		if( !embutir::RetirarSprites( exe, motivo ) ){ log( motivo, 2 ); return false; }
 		embutir::Resultado r = embutir::Aplicar( exe, dll, alteracoes, out );
 		for( const auto& l : r.log ) log( l, 0 );
 		if( !r.ok ){ log( r.mensagem, 2 ); return false; }
+		// sprites HD: vai em todo executável gerado
+		bool hd = false;
+		if( !Recurso( IDR_SPRITES, pd, nd ) ) motivo = L"correção não encontrada dentro do aplicador";
+		else hd = embutir::AplicarSprites( out, std::vector<unsigned char>( pd, pd + nd ), motivo );
+		if( hd ) log( L"Correção dos sprites HD incluída.", 0 );
+		else log( L"ATENÇÃO: gerado SEM a correção dos sprites HD: " + motivo + L". Com as GRFs HD, os personagens sairão grandes.", 1 );
 
 		wchar_t data[64];
 		time_t t = time( nullptr );
@@ -173,22 +206,26 @@ namespace {
 		if( !CreateDirectoryW( pasta.c_str(), nullptr ) ){ log( L"Não foi possível criar a pasta " + pasta, 2 ); return false; }
 		if( !Gravar( pasta + L"NexusRO.exe", out.data(), out.size() ) ){ log( L"Não foi possível gravar o NexusRO.exe.", 2 ); return false; }
 		log( L"NexusRO.exe gerado.", 0 );
-		if( copiarGrf ){
-			std::wstring grf = PastaDoApp() + L"char.grf";
-			if( !Existe( grf ) ) log( L"char.grf não está ao lado do aplicador; não foi incluída.", 1 );
-			else if( CopyFileW( grf.c_str(), ( pasta + L"char.grf" ).c_str(), FALSE ) ) log( L"char.grf incluída.", 0 );
-			else log( L"Não foi possível copiar a char.grf.", 1 );
+		if( inserirGrf ){
+			grf::Resultado g = grf::Inserir( destino, origens );
+			if( !g.ok ){ log( L"A interface NÃO foi inserida na " + destino + L": " + g.mensagem + L". A GRF continua como estava.", 2 ); return false; }
+			log( L"Interface inserida na " + destino + L": " + std::to_wstring( g.novos ) + L" novos, " + std::to_wstring( g.trocados ) + L" atualizados, "
+				+ std::to_wstring( g.retirados ) + L" retirados, " + std::to_wstring( g.iguais ) + L" já estavam iguais.", 0 );
+			std::wstring antiga = destino.substr( 0, destino.find_last_of( L"\\/" ) + 1 ) + L"char.grf";
+			if( Existe( antiga ) ) log( L"Há uma char.grf na pasta do cliente. Ela tem prioridade sobre a nexus_custom.grf: tire-a de lá.", 1 );
 		}
 		std::wstring leia =
 			L"COMO INSTALAR\r\n"
 			L"=============\r\n\r\n"
-			L"Copie os arquivos desta pasta para a pasta do cliente, substituindo os existentes:\r\n"
-			L"  - NexusRO.exe  (executável com a interface NexusRO embutida)\r\n"
-			L"  - char.grf   (mapa 3D, ícones, fontes e configurações da interface)\r\n\r\n"
+			L"Copie o NexusRO.exe desta pasta para a pasta do cliente, substituindo o existente.\r\n\r\n"
+			+ ( inserirGrf ? L"As imagens e os dados da interface já foram inseridos em:\r\n  " + destino + L"\r\n"
+				: std::wstring( L"As imagens e os dados da interface NÃO foram inseridos na nexus_custom.grf (opção /semgrf).\r\n" ) ) +
+			L"Não deixe uma char.grf na pasta do cliente: ela teria prioridade sobre a nexus_custom.grf.\r\n\r\n"
 			L"Alterações aplicadas neste executável:\r\n";
 		for( const Opcao& o : g_opcoes ){
 			leia += std::wstring( ( alteracoes & o.bit ) ? L"  [x] " : L"  [ ] " ) + o.nome + L"\r\n";
 		}
+		leia += hd ? L"  [x] Sprites HD (sempre incluída)\r\n" : L"  [ ] Sprites HD (NÃO entrou neste executável)\r\n";
 		leia += L"\r\nNão é preciso nenhuma .dll. Se houver uma d3d9.dll ou codex_ui.dll antiga da interface\r\n"
 			L"na pasta do cliente, apague-as.\r\n";
 		leia += L"\r\nGUARDIÃO\r\n"
@@ -201,7 +238,7 @@ namespace {
 			u.insert( 0, "\xEF\xBB\xBF" );
 			Gravar( pasta + L"COMO INSTALAR.txt", u.data(), u.size() );
 		}
-		log( L"Pronto! Copie o conteúdo da pasta para o cliente e substitua os arquivos.", 3 );
+		log( L"Pronto! Copie o NexusRO.exe da pasta para o cliente, substituindo o atual.", 3 );
 		log( pasta, 3 );
 		return true;
 	}
@@ -322,7 +359,7 @@ namespace {
 			Ret( 40, 220, W - 80, 70 ), DT_LEFT | DT_TOP | DT_WORDBREAK );
 		Retangulo( dc, Ret( 40, 296, W - 80, 1 ), LINHA );
 		Escrever( dc, g_rotulo, APAGADO, L"2   DESTINO", Ret( 40, 308, 600, 18 ) );
-		Escrever( dc, g_texto, TEXTO, L"Aplicados\\<data e hora>\\   →   NexusRO.exe  +  char.grf", Ret( 40, 330, W - 80, 20 ) );
+		Escrever( dc, g_texto, TEXTO, L"Aplicados\\<data e hora>\\   →   NexusRO.exe   (imagens: direto na nexus_custom.grf)", Ret( 40, 330, W - 80, 20 ) );
 		Escrever( dc, g_texto, TEXTO_2, L"Depois, copie o conteúdo da pasta gerada para a pasta do cliente, substituindo os arquivos.",
 			Ret( 40, 356, W - 80, 20 ) );
 

@@ -1,6 +1,7 @@
 #include "embutir.hpp"
 
 #include <windows.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -350,4 +351,150 @@ embutir::Resultado AplicarBase( const std::vector<unsigned char>& exeBytes, cons
 	r.mensagem = L"Interface aplicada com sucesso.";
 	return r;
 }
+}
+
+// ---------------------------------------------------------------- sprites HD
+namespace {
+	struct Desvio { DWORD va; int n; unsigned char orig[13]; const char* funcao; unsigned char op; };
+	const Desvio DESVIOS[] = {
+		{ 0x7AC40F, 5, { 0x8B, 0x7D, 0xF0, 0x33, 0xC9 }, "LayerStub", 0xE9 },
+		{ 0x7AD10B, 5, { 0xE8, 0xA0, 0x07, 0xF6, 0xFF }, "AnchorClip", 0xE8 },
+		{ 0x7AD156, 5, { 0xE8, 0x55, 0x07, 0xF6, 0xFF }, "AnchorClip", 0xE8 },
+		{ 0x5F7D1B, 5, { 0x8B, 0x4F, 0x3C, 0x6A, 0x00 }, "PlayerStub", 0xE9 },
+		{ 0x5F7E76, 8, { 0xF3, 0x0F, 0x11, 0x86, 0xE4, 0x04, 0x00, 0x00 }, "HeadPosStub", 0xE9 },
+		{ 0x7D923C, 10, { 0x80, 0x7D, 0x97, 0x01, 0x0F, 0x84, 0xD0, 0x05, 0x00, 0x00 }, "HeadStubA", 0xE9 },
+		{ 0x7D7AB0, 13, { 0x80, 0xBD, 0x57, 0xFF, 0xFF, 0xFF, 0x01, 0x0F, 0x84, 0x76, 0x06, 0x00, 0x00 }, "HeadStubB", 0xE9 },
+	};
+	// trechos que o código novo usa sem alterar
+	const Desvio CONFERIR[] = {
+		{ 0x7AC414, 6, { 0x8B, 0x45, 0xDC, 0x8B, 0x57, 0x08 }, "", 0 },
+		{ 0x7AC4B5, 3, { 0x8B, 0x7D, 0xF0 }, "", 0 },
+		{ 0x70D8B0, 4, { 0x55, 0x8B, 0xEC, 0x56 }, "", 0 },
+	};
+	bool EhSprites( const IMAGE_SECTION_HEADER& s ){ return strncmp( reinterpret_cast<const char*>( s.Name ), ".hdspr", 8 ) == 0; }
+
+	void RefazerChecksum( std::vector<unsigned char>& v ){
+		size_t ofs = reinterpret_cast<const IMAGE_DOS_HEADER*>( v.data() )->e_lfanew + offsetof( IMAGE_NT_HEADERS32, OptionalHeader ) + offsetof( IMAGE_OPTIONAL_HEADER32, CheckSum );
+		DWORD ck = Checksum( v, ofs );
+		memcpy( v.data() + ofs, &ck, 4 );
+	}
+}
+
+bool embutir::RetirarSprites( std::vector<unsigned char>& v, std::wstring& motivo ){
+	Pe pe;
+	if( !pe.Abrir( v ) ) return true; // Aplicar dá o erro certo
+	int k = -1;
+	for( int i = 0; i < pe.nsec; i++ ) if( EhSprites( pe.sec[i] ) ) k = i;
+	if( k < 0 ) return true;
+	const IMAGE_SECTION_HEADER s = pe.sec[k];
+	const DWORD base = pe.nt->OptionalHeader.ImageBase;
+	if( k != pe.nsec - 1 || k == 0 ){ motivo = L"A seção dos sprites HD não é a última do executável; não dá para reaplicar."; return false; }
+	size_t ofs[_countof( DESVIOS )];
+	for( int i = 0; i < _countof( DESVIOS ); i++ ){
+		const Desvio& d = DESVIOS[i];
+		ofs[i] = pe.Ofs( d.va - base );
+		int rel = 0;
+		if( ofs[i] ) memcpy( &rel, pe.d + ofs[i] + 1, 4 );
+		DWORD alvo = d.va + 5 + rel - base;
+		if( ofs[i] == 0 || pe.d[ofs[i]] != d.op || alvo < s.VirtualAddress || alvo >= s.VirtualAddress + s.Misc.VirtualSize ){
+			motivo = L"Não reconheci a correção de sprites HD deste executável; use o executável hexed.";
+			return false;
+		}
+	}
+	for( int i = 0; i < _countof( DESVIOS ); i++ ) memcpy( v.data() + ofs[i], DESVIOS[i].orig, DESVIOS[i].n );
+	auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>( v.data() + reinterpret_cast<const IMAGE_DOS_HEADER*>( v.data() )->e_lfanew );
+	auto secs = IMAGE_FIRST_SECTION( nt );
+	memset( &secs[k], 0, sizeof( IMAGE_SECTION_HEADER ) );
+	nt->FileHeader.NumberOfSections--;
+	const IMAGE_SECTION_HEADER& ult = secs[k - 1];
+	nt->OptionalHeader.SizeOfImage = Alinhar( ult.VirtualAddress + max( ult.Misc.VirtualSize, ult.SizeOfRawData ), nt->OptionalHeader.SectionAlignment );
+	v.resize( s.PointerToRawData );
+	RefazerChecksum( v );
+	return true;
+}
+
+bool embutir::AplicarSprites( std::vector<unsigned char>& v, const std::vector<unsigned char>& dllBytes, std::wstring& motivo ){
+	Pe exe, dll;
+	if( !exe.Abrir( v ) ){ motivo = L"executável inválido"; return false; }
+	if( !dll.Abrir( dllBytes ) ){ motivo = L"correção embutida no aplicador corrompida"; return false; }
+	const IMAGE_OPTIONAL_HEADER32& eo = exe.nt->OptionalHeader;
+	const IMAGE_OPTIONAL_HEADER32& dop = dll.nt->OptionalHeader;
+	const DWORD base = eo.ImageBase;
+	auto igual = [&]( const Desvio& d ){
+		size_t o = exe.Ofs( d.va - base );
+		return o && o + d.n <= exe.n && memcmp( exe.d + o, d.orig, d.n ) == 0;
+	};
+	for( const Desvio& d : DESVIOS ) if( !igual( d ) ){ motivo = Fmt( L"código diferente do esperado em 0x%X (algum patch do WARP mexe no mesmo lugar)", d.va ); return false; }
+	for( const Desvio& d : CONFERIR ) if( !igual( d ) ){ motivo = Fmt( L"código diferente do esperado em 0x%X (algum patch do WARP mexe no mesmo lugar)", d.va ); return false; }
+
+	// imagem da DLL; só a .text é usada (não tem importações)
+	std::vector<unsigned char> img( dop.SizeOfImage, 0 );
+	const IMAGE_SECTION_HEADER* txt = nullptr;
+	for( int i = 0; i < dll.nsec; i++ ){
+		const IMAGE_SECTION_HEADER& s = dll.sec[i];
+		if( s.PointerToRawData + (size_t)s.SizeOfRawData > dll.n || s.VirtualAddress + (size_t)min( s.SizeOfRawData, s.Misc.VirtualSize ) > img.size() ){ motivo = L"correção embutida no aplicador corrompida"; return false; }
+		memcpy( img.data() + s.VirtualAddress, dll.d + s.PointerToRawData, min( s.SizeOfRawData, s.Misc.VirtualSize ) );
+		if( strncmp( reinterpret_cast<const char*>( s.Name ), ".text", 8 ) == 0 ) txt = &s;
+	}
+	if( !txt || dop.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size ){ motivo = L"correção embutida no aplicador em formato inesperado"; return false; }
+	const IMAGE_SECTION_HEADER& ult = exe.sec[exe.nsec - 1];
+	const DWORD secRva = Alinhar( ult.VirtualAddress + max( ult.Misc.VirtualSize, ult.SizeOfRawData ), eo.SectionAlignment );
+	const DWORD delta = base + secRva - ( dop.ImageBase + txt->VirtualAddress );
+	const IMAGE_DATA_DIRECTORY& rd = dop.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+	for( DWORD p = rd.VirtualAddress; rd.Size && p + 8 <= rd.VirtualAddress + rd.Size; ){
+		auto blk = reinterpret_cast<const IMAGE_BASE_RELOCATION*>( img.data() + p );
+		if( blk->SizeOfBlock < 8 ) break;
+		auto ent = reinterpret_cast<const WORD*>( blk + 1 );
+		for( DWORD i = 0; i < ( blk->SizeOfBlock - 8 ) / 2; i++ )
+			if( ent[i] >> 12 == IMAGE_REL_BASED_HIGHLOW ) *reinterpret_cast<DWORD*>( img.data() + blk->VirtualAddress + ( ent[i] & 0xFFF ) ) += delta;
+		p += blk->SizeOfBlock;
+	}
+	// funções exportadas
+	auto ex = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>( img.data() + dop.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress );
+	auto funcao = [&]( const char* nome ) -> DWORD {
+		for( DWORD i = 0; i < ex->NumberOfNames; i++ ){
+			const char* s = reinterpret_cast<const char*>( img.data() + reinterpret_cast<const DWORD*>( img.data() + ex->AddressOfNames )[i] );
+			if( strstr( s, nome ) ){
+				WORD ord = reinterpret_cast<const WORD*>( img.data() + ex->AddressOfNameOrdinals )[i];
+				return base + secRva + reinterpret_cast<const DWORD*>( img.data() + ex->AddressOfFunctions )[ord] - txt->VirtualAddress;
+			}
+		}
+		return 0;
+	};
+	DWORD destino[_countof( DESVIOS )];
+	for( int i = 0; i < _countof( DESVIOS ); i++ ) if( !( destino[i] = funcao( DESVIOS[i].funcao ) ) ){ motivo = L"correção embutida no aplicador incompleta"; return false; }
+
+	const DWORD tam = txt->Misc.VirtualSize, rawTam = Alinhar( tam, eo.FileAlignment ), rawPtr = Alinhar( (DWORD)v.size(), eo.FileAlignment );
+	const size_t ntOfs = reinterpret_cast<const unsigned char*>( exe.nt ) - exe.d;
+	const size_t shOfs = reinterpret_cast<const unsigned char*>( exe.sec + exe.nsec ) - exe.d;
+	DWORD limite = eo.SizeOfHeaders;
+	for( int i = 0; i < exe.nsec; i++ ) if( exe.sec[i].PointerToRawData ) limite = min( limite, exe.sec[i].PointerToRawData );
+	if( shOfs + sizeof( IMAGE_SECTION_HEADER ) > limite ){ motivo = L"não há espaço no cabeçalho do executável para mais uma seção"; return false; }
+
+	std::vector<unsigned char> out = v;
+	for( int i = 0; i < _countof( DESVIOS ); i++ ){
+		const Desvio& d = DESVIOS[i];
+		unsigned char* p = out.data() + exe.Ofs( d.va - base );
+		const int rel = (int)( destino[i] - ( d.va + 5 ) );
+		memset( p, 0x90, d.n );
+		p[0] = d.op;
+		memcpy( p + 1, &rel, 4 );
+	}
+	IMAGE_SECTION_HEADER nova = {};
+	memcpy( nova.Name, ".hdspr", 6 );
+	nova.Misc.VirtualSize = tam;
+	nova.VirtualAddress = secRva;
+	nova.SizeOfRawData = rawTam;
+	nova.PointerToRawData = rawPtr;
+	nova.Characteristics = IMAGE_SCN_CNT_CODE | IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE;
+	memcpy( out.data() + shOfs, &nova, sizeof( nova ) );
+	auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>( out.data() + ntOfs );
+	nt->FileHeader.NumberOfSections++;
+	nt->OptionalHeader.SizeOfImage = Alinhar( secRva + tam, eo.SectionAlignment );
+	out.resize( rawPtr, 0 );
+	out.insert( out.end(), img.begin() + txt->VirtualAddress, img.begin() + txt->VirtualAddress + tam );
+	out.resize( rawPtr + rawTam, 0 );
+	RefazerChecksum( out );
+	v.swap( out );
+	return true;
 }

@@ -43,9 +43,12 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="embutir.cpp" />
+    <ClCompile Include="grf.cpp" />
+    <ClCompile Include="..\CharSelectPanorama\src\miniz.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="embutir.hpp" />
+    <ClInclude Include="grf.hpp" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>

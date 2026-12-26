@@ -37,7 +37,12 @@ cp "$WARPDIR"/NexusRO\ -\ Produ*.yml "$TMP/producao.yml"
   -from 'D:\Servidor Ragnarok\Sistemas\WARP E HEXED CUSTOM\2025-06-04_Ragexe_1748494356_clientinfo.xml\2025-06-04_Ragexe_1748494356_clientinfo.xml.exe' \
   -to "$(wslpath -w "$TMP/hexed_pub.exe")" -language 'Portuguese (BR)' 2>&1 | tail -1 )
 
-# 3. Aplicador (sem Guardião; sem "habilidades": o Alt+S vem do patch)
+# 3. dados da interface para o Aplicador, que os insere na nexus_custom.grf do cliente (aplicador.ini, [grf])
+( cd "$APLIC/CharSelectPanorama" && python3 tools/criar_grf.py dist/charselect dist/char.grf | tail -1 )
+cp "$APLIC/CharSelectPanorama/dist/char.grf" "$APLIC/char.grf"
+cp "$APLIC/CharSelectPanorama/dist/nexus_hexed.grf" "$APLIC/nexus_hexed.grf"
+
+# 4. Aplicador (sem Guardião; sem "habilidades": o Alt+S vem do patch)
 taskkill.exe /F /IM NexusRO.exe >/dev/null 2>&1 || true
 sleep 2
 if [ -n "$EQUIP" ]; then PADRAO="login,selecao,criacao,chave,combate,fade,status,item,menu,lgp"; else PADRAO="login,selecao,criacao,chave,combate,fade,status,item,equip,menu,quests,lgp"; fi  # EQUIP=1: o Alt+Q vem do patch
@@ -45,9 +50,4 @@ ALT="${ALTERACOES:-$PADRAO}"
 ( cd "$APLIC" && ./"Aplicador NexusRO.exe" "$(wslpath -w "$TMP/hexed_pub.exe")" "/alteracoes=$ALT" )
 D=$(ls -t "$APLIC/Aplicados" | head -1)
 cp "$APLIC/Aplicados/$D/NexusRO.exe" "$CLIENTE/NexusRO.exe"
-
-# 4. GRFs: skin da DLL (char.grf) e o que vem direto do GRF (nexus_hexed.grf)
-( cd "$APLIC/CharSelectPanorama" && python3 tools/criar_grf.py dist/charselect dist/char.grf | tail -1 )
-cp "$APLIC/CharSelectPanorama/dist/char.grf" "$CLIENTE/char.grf"
-cp "$APLIC/CharSelectPanorama/dist/nexus_hexed.grf" "$CLIENTE/nexus_hexed.grf"
 echo "OK: cliente de teste atualizado ($(ls -la "$CLIENTE/NexusRO.exe" | awk '{print $6,$7,$8}'))"

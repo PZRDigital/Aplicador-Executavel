@@ -4,7 +4,7 @@
 #include <vector>
 
 // Arquivos da interface: pasta "charselect\" ao lado do executável (se existir, para desenvolvimento)
-// ou char.grf (entradas em data\charselect\...). Os caminhos recebidos são absolutos dentro de
+// ou char.grf (entradas em data\charselect\...); sem a char.grf, a nexus_custom.grf com ela mesclada. Os caminhos recebidos são absolutos dentro de
 // config::BaseDir() ou relativos a ele.
 namespace vfs {
 	bool Read( const std::wstring& path, std::vector<unsigned char>& out );

@@ -38,13 +38,21 @@ Como usar
      Guardião (proteção)            proteção do cliente exigida pelo servidor (conf/guardiao.conf);
                                     usa a chave do painel 4 (GERAR / COPIAR), que tem de ser a mesma de
                                     conf/import/guardiao.conf no emulador. Não mostra nada na tela.
+     Sprites HD                     sempre incluída (não tem caixa): faz os sprites HD das GRFs saírem no tamanho certo;
+                                    não muda os sprites normais. Se algum patch do WARP mexer no mesmo lugar,
+                                    o registro avisa que o executável saiu sem ela.
    O que ficar desmarcado continua como no Ragnarok original. As marcações são lembradas.
 4. Clique em APLICAR INTERFACE.
-5. O resultado vai para a pasta "Aplicados\<data e hora>\" (botão ABRIR PASTA APLICADOS):
-     NexusRO.exe   executável com a interface embutida (nenhuma .dll é necessária)
-     char.grf    mapa 3D, ícones, fontes e configurações da interface
-     COMO INSTALAR.txt  lista as alterações aplicadas nesse executável
-6. Copie esses dois arquivos para a pasta do cliente, substituindo os existentes.
+5. O NexusRO.exe vai para a pasta "Aplicados\<data e hora>\" (botão ABRIR PASTA APLICADOS), com um
+   COMO INSTALAR.txt que lista as alterações aplicadas. Nenhuma .dll é necessária.
+   As imagens e os dados da interface (char.grf e nexus_hexed.grf, ao lado do aplicador) são inseridos direto na
+   nexus_custom.grf do cliente; não há mais char.grf separada. Qual nexus_custom.grf:
+     - a que estiver na mesma pasta do executável escolhido; se não houver,
+     - a informada em aplicador.ini, seção [grf], linha nexus_custom=<caminho completo>.
+   Feche o jogo antes: com a GRF em uso, o aplicador avisa e não gera nada.
+   Só o que mudou é gravado. Se algo falhar, a GRF continua como estava.
+6. Copie o NexusRO.exe para a pasta do cliente, substituindo o existente. Não deixe uma char.grf lá:
+   ela teria prioridade sobre a nexus_custom.grf.
 
 Cada aplicação gera uma pasta nova, então as anteriores ficam guardadas.
 Arquivos do jogador ficam em savedata\charselect\ no cliente (criados sozinhos).
@@ -53,7 +61,7 @@ Só funciona na versão do cliente NexusRO.exe 2025-06-04; outras versões são 
 
 Linha de comando (automação)
   "Aplicador NexusRO.exe" <executável hexed> [/semgrf] [/alteracoes=login,selecao,criacao,chave,combate,fade,status,item,equip,inventario,habilidades,menu,quests,pokedex]
-  Sem /alteracoes, aplica todas.
+  Sem /alteracoes, aplica todas. /semgrf gera só o executável, sem mexer na nexus_custom.grf.
   Gera em Aplicados\<data e hora>\ e grava o registro em aplicador.log (código 0 = sucesso).
 
 Atualizar a interface: CharSelectPanorama\tools\publicar.sh recompila tudo e atualiza este aplicador.

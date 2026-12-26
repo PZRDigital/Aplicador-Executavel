@@ -45,10 +45,8 @@ namespace {
 	}
 
 	// GRF 0x200 (zlib), formato padrão do Ragnarok
-	void OpenGrf(){
-		g_tried = true;
-		InitializeCriticalSection( &g_lock );
-		std::wstring path = ExeDir() + L"char.grf";
+	void LoadGrf( const wchar_t* nome ){
+		std::wstring path = ExeDir() + nome;
 		g_file = CreateFileW( path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr );
 		if( g_file == INVALID_HANDLE_VALUE ) return;
 		unsigned char h[46];
@@ -85,6 +83,18 @@ namespace {
 			}
 		}
 		g_ok = !g_entries.empty();
+	}
+
+	// char.grf, se existir; senão a nexus_custom.grf (GRF única do servidor, com a char.grf mesclada)
+	void OpenGrf(){
+		g_tried = true;
+		InitializeCriticalSection( &g_lock );
+		for( const wchar_t* nome : { L"char.grf", L"nexus_custom.grf" } ){
+			LoadGrf( nome );
+			if( g_ok ) return;
+			if( g_file != INVALID_HANDLE_VALUE ){ CloseHandle( g_file ); g_file = INVALID_HANDLE_VALUE; }
+			g_entries.clear();
+		}
 	}
 
 	// Caminho (absoluto em BaseDir ou relativo) -> relativo, com "\"

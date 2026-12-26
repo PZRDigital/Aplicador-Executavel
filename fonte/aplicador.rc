@@ -3,6 +3,8 @@
 
 // A interface compilada (CharSelectPanorama\bin\Release\d3d9.dll) vai dentro do aplicador
 IDR_INTERFACE RCDATA "..\\CharSelectPanorama\\bin\\Release\\d3d9.dll"
+// Correção dos sprites HD (SpritesHD\hdspr.cpp, compilada por SpritesHD\build.cmd)
+IDR_SPRITES RCDATA "..\\SpritesHD\\hdspr.dll"
 IDI_APP ICON "icone.ico"
 IDR_LOGO RCDATA "logo.png"
 IDR_FUNDO RCDATA "fundo.jpg"

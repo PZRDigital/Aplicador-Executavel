@@ -3178,7 +3178,9 @@ void game::NpcLayoutSay( uintptr_t say ){
 			std::string t, img;
 			ReadStdString( c + 0x120, t ); ReadStdString( c + OFS_BUTTON_IMAGE, img );
 			if( cvt == 0x1009AC8 && !t.empty() ){ s_close[c] = t.find( "Fech" ) != std::string::npos || t.find( "Clos" ) != std::string::npos; AssignString( c + 0x120, "" ); }
-			else if( !s_close.count( c ) ) s_close[c] = img.find( "close" ) != std::string::npos || img.find( "npc_fechar" ) != std::string::npos;
+			// a imagem atual manda sobre o que foi guardado: o cliente reaproveita o endereço do "seguir" no "fechar"
+			else if( img.find( "close" ) != std::string::npos || img.find( "npc_fechar" ) != std::string::npos ) s_close[c] = true;
+			else if( img.find( "next" ) != std::string::npos || img.find( "npc_seguir" ) != std::string::npos ) s_close[c] = false;
 			const bool close = s_close[c];
 			const int wait = g_npcWait;
 			if( wait == 0 || ( wait == 2 ) != close ){
